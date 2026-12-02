@@ -15,7 +15,10 @@
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
   <link rel="stylesheet" href="mitsubachi.css?v=0.3.1">
   <script src="mitsubachi.js?v=0.3.1" defer></script>
-  <script src="bee-demo.js?v=2.13" defer></script>
+  <script src="bee-demo.js?v=2.14" defer></script>
+  <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
+  <script src="search-norm.js?v=2.14" defer></script>
+  <script src="search-words.js?v=2.14" defer></script>
 
   <style>
     /* =========================================================================
@@ -894,7 +897,7 @@
     <header id="topbar">
       <div class="brand">
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.13（窓口の版はログインのあとに出ます）">v2.13</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.14（窓口の版はログインのあとに出ます）">v2.14</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1011,7 +1014,7 @@
           </div>
           <div class="filter-group" style="width: 190px;">
             <label for="searchFilter">商品検索</label>
-            <input type="text" class="input-custom" id="searchFilter" placeholder="品名・コード" oninput="applyFilters()">
+            <input type="text" class="input-custom" id="searchFilter" placeholder="品名・コード" title="ひらがな・カタカナ・ローマ字・漢字の読みでも探せます。空白で区切ると、どれも含む商品" oninput="onSearchInput_()" onchange="flushSearch_()">
           </div>
 
           <div class="filter-actions">
@@ -1162,7 +1165,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.13'
+      APP_VERSION: '2.14'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
@@ -1863,6 +1866,7 @@
         var res = await callGAS('getStoreOrders', { storeCode: currentStoreCode, department: dept });
         hideLoading();
         rawOrders = res.records;
+        resetSearchKeys_();   // 商品検索の字は、この店・部門の発注で作り直す（v2.14）
         memos = res.memos;
         pinned = res.pinned;
         alerts = res.alerts;
@@ -1880,6 +1884,7 @@
         restoreFilterState_();   // 店舗ごとの前回フィルタ状態を復元（月→取引先→検索）
         updateAlertsBadge();
         buildGrid();
+        scheduleSearchKeys_();   // 表を描いたあと、手の空いた間に商品検索の字を作る（はじめて打ったときに待たせない）
       } catch (err) {
         failLoading_(err, {
           title: '発注データを読めませんでした', prefix: "データの読み込みに失敗しました: ", retry: loadDashboardData,
@@ -2157,18 +2162,20 @@
     function buildGrid() {
       var monthVal = document.getElementById("monthFilter").value;
       var supplierVal = document.getElementById("supplierFilter").value;
-      var searchVal = document.getElementById("searchFilter").value.toLowerCase();
-      
+      // 商品検索（v2.14）: 書き方のゆれを吸収して当てる（下の「商品検索」）。同じ商品は日ごとに何行もある＝当たりは商品ごとに1回だけ確かめる
+      var searchQ = searchQuery_(document.getElementById("searchFilter").value), hitOf = {};
+
       var filteredRecords = rawOrders.filter(function(o) {
         // batch月(取込バッチが属する月)のタブに、そのバッチの中身を実日付のまま表示する。
         // （9月発注書に混じる8月31日・10月1日等の隣月日付も、9月タブ内にそのまま出す）
         var recMonth = o.batchMonth || "";
         var matchMonth = !monthVal || recMonth === monthVal;
         var matchSup = !supplierVal || o.supplier === supplierVal;
-        var matchSearch = !searchVal || 
-                          o.productName.toLowerCase().indexOf(searchVal) !== -1 || 
-                          o.productCode.toLowerCase().indexOf(searchVal) !== -1;
-        return matchMonth && matchSup && matchSearch;
+        if (!matchMonth || !matchSup) return false;
+        if (!searchQ) return true;
+        var id = productId_(o), h = hitOf[id];
+        if (h === undefined) h = hitOf[id] = searchHit_(o, searchQ);
+        return h;
       });
       
       var dates = {};
@@ -2251,9 +2258,87 @@
      * フィルタ適用
      */
     function applyFilters() {
+      if (searchTimer_) { clearTimeout(searchTimer_); searchTimer_ = 0; }
       saveFilterState_();
       buildGrid();
     }
+
+    // ===== 商品検索（v2.14・共通の部品 _共通\探す欄 の写し search-norm.js／search-words.js） =====
+    //   ひらがな・カタカナ・全角半角・ローマ字・漢字の読み（惣菜の漢字）・別の書き方を吸収する。空白で区切った2語以上は、どれも含む商品。商品コードの一部はそのまま当たる。
+    //   探される側の字（品名とコードを直した形）は、発注データが届いたら商品ごとに1回だけ作る（表を描いたあと、手の空いた間に少しずつ。
+    //   探すときにまだ残りがあれば、その場で残りだけ）。空にした・当たる商品が 60 までならすぐ描く・打っている途中で多い（表が重い）ときは、打つ手が止まってから 100 ms で1回だけ描く。
+    //   部品が読めない端末は、全角半角・大文字小文字・カタカナ ⇔ ひらがなだけをそろえて探す（前と同じに、品名・コードのどちらかに含む）。
+    var SEARCH_WAIT_MS = 100, SEARCH_NOW_MAX = 60, SEARCH_SLICE = 40;
+    var searchKeys_ = {}, searchKeysSN_ = null, searchQueue_ = [], searchProducts_ = [], searchIdle_ = 0, searchTimer_ = 0, searchTermsOf_ = { raw: null, q: null };
+    function sn_() { return window.SearchNorm && typeof window.SearchNorm.key === 'function' ? window.SearchNorm : null; }
+    function simpleFold_(s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+    function productId_(o) { return String(o.productCode || '') + '\u0001' + String(o.productName || ''); }
+    function searchText_(o) { return String(o.productName || '') + ' ' + String(o.productCode || ''); }
+    /** 打った字 → 探す形（空なら null）。同じ字なら作り直さない */
+    function searchQuery_(raw) {
+      raw = String(raw || '').trim();
+      if (!raw) return null;
+      var SN = sn_();
+      if (searchTermsOf_.raw === raw && searchTermsOf_.sn === !!SN) return searchTermsOf_.q;
+      var q;
+      if (SN) { var t = SN.terms(raw); q = t.length ? { sn: true, terms: t } : null; }
+      if (!q) q = { sn: false, words: simpleFold_(raw).split(/\s+/).filter(Boolean) };
+      searchTermsOf_ = { raw: raw, sn: !!SN, q: q };
+      return q;
+    }
+    function keyOf_(o) {
+      var SN = sn_();
+      if (searchKeysSN_ !== !!SN) { searchKeys_ = {}; searchKeysSN_ = !!SN; }   // 部品があとから読めたら、作り直す
+      var id = productId_(o), k = searchKeys_[id];
+      if (k === undefined) k = searchKeys_[id] = SN ? SN.key(searchText_(o)) : '';
+      return k;
+    }
+    function searchHit_(o, q) {
+      if (q.sn) return sn_() ? sn_().hit(keyOf_(o), q.terms) : false;
+      var name = simpleFold_(o.productName), code = simpleFold_(o.productCode);
+      return q.words.every(function (w) { return name.indexOf(w) !== -1 || code.indexOf(w) !== -1; });
+    }
+    /** 発注データが替わったら: 作った字を捨てて、表を描いたあとの手の空いた間に作る並びを用意する */
+    function resetSearchKeys_() {
+      searchKeys_ = {}; searchKeysSN_ = null; searchQueue_ = [];
+      var seen = {};
+      rawOrders.forEach(function (o) { var id = productId_(o); if (!seen[id]) { seen[id] = 1; searchQueue_.push(o); } });
+      searchProducts_ = searchQueue_.slice();
+      if (searchIdle_) { if (window.cancelIdleCallback) window.cancelIdleCallback(searchIdle_); else clearTimeout(searchIdle_); searchIdle_ = 0; }
+      if (searchRetry_) { clearTimeout(searchRetry_); searchRetry_ = 0; }
+      searchTries_ = 0;
+    }
+    var searchRetry_ = 0, searchTries_ = 0;
+    function scheduleSearchKeys_() {
+      if (searchIdle_ || searchRetry_ || !searchQueue_.length) return;
+      var later = window.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 50); };
+      searchIdle_ = later(function step(dl) {
+        searchIdle_ = 0;
+        if (!sn_()) {   // 部品がまだ読めていない（読み込みの途中）: 0.3 秒ごとに 10 回まで待つ（読めない端末は、字を作らずに前と同じ探し方）
+          if (++searchTries_ <= 10) searchRetry_ = setTimeout(function () { searchRetry_ = 0; scheduleSearchKeys_(); }, 300);
+          return;
+        }
+        var n = 0;
+        while (searchQueue_.length && n < SEARCH_SLICE && (!dl || dl.timeRemaining() > 2)) { keyOf_(searchQueue_.shift()); n++; }
+        if (searchQueue_.length) scheduleSearchKeys_();
+      }, { timeout: 2000 });
+    }
+    /** 当たる商品の数（SEARCH_NOW_MAX を超えたら、そこで数えるのをやめる）。空の字＝全部 */
+    function searchCount_(q) {
+      if (!q) return searchProducts_.length;
+      var n = 0;
+      for (var i = 0; i < searchProducts_.length; i++) if (searchHit_(searchProducts_[i], q) && ++n > SEARCH_NOW_MAX) break;
+      return n;
+    }
+    /** 打った: 欄を空にした・当たる商品が少ない（表が軽い）ならすぐ描く。字を打っている途中で当たる商品が多い（1字めなど＝表が重い）ときは、打つ手が止まってから 100 ms で1回だけ描く（途中の重い表を何度も描かない） */
+    function onSearchInput_() {
+      if (searchTimer_) { clearTimeout(searchTimer_); searchTimer_ = 0; }
+      var q = searchQuery_(document.getElementById("searchFilter").value);
+      if (!q || searchCount_(q) <= SEARCH_NOW_MAX) { applyFilters(); return; }
+      searchTimer_ = setTimeout(function () { searchTimer_ = 0; applyFilters(); }, SEARCH_WAIT_MS);
+    }
+    /** Enter・欄から出た: 待っていた分をすぐ探す */
+    function flushSearch_() { if (searchTimer_) applyFilters(); }
 
     /**
      * テーブルの描画
@@ -2915,6 +3000,7 @@
         hideLoading();
         showToast("データベースの初期化が完了しました。発注書を再取り込みしてください。", "success");
         rawOrders = [];
+        resetSearchKeys_();
         buildGrid();
         showDashboard();
       } catch (err) {

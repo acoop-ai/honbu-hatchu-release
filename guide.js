@@ -339,7 +339,7 @@
   }
 
   // ------------------------------------------------------------ 新しい版の自動の読み直し（v2.13・画面と同じ ver.js と比べる）。開いた直後でまだ何も押していない → 1回だけ読み直す／途中 → 知らせだけ
-  var GUIDE_VER = '2.13', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
+  var GUIDE_VER = '2.14', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
   ['pointerdown', 'keydown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
   window.__tenchaVer = function (v) {
     v = String(v || ''); if (!/^[0-9]+(\.[0-9]+){1,3}$/.test(v)) return;
