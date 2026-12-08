@@ -39,7 +39,7 @@
       note: '見本なので、カードの釦を押すと次の場面へ進みます（いまの絞り込みは変えません）。',
       play: function (st, next) { var sg = stage(''); var box = el('div', 'grid-empty'); sg.appendChild(box); App.fillGridEmpty(box, 'filtered', { style: st, onAction: next, sample: { q: 'コロッケ' } }); return function () { sg.remove(); }; } },
     { key: 'guide', name: '利用ガイドを開くとき', when: '右上の「📖 利用ガイド」を開いて 0.3 秒より長くかかったとき、本文の場所の真ん中に出ます。', note: '',
-      play: function (st) { var sg = stage('is-guide'); var place = el('div', 'wait-place'); place.setAttribute('role', 'status'); sg.appendChild(place); var h = MB.wait(place, { text: GUIDE_TEXT, style: st }); return function () { h.end(); sg.remove(); }; } }
+      play: function (st) { var sg = stage('is-guide'); sg.setAttribute('role', 'status'); var h = MB.wait(sg, { text: GUIDE_TEXT, style: st }); return function () { h.end(); sg.remove(); }; } }   // v2.15: 真ん中に寄せる箱は部品が作る（ミツバチ 0.3.2）
   ];
   var STEPS = [];
   ['B', 'C'].forEach(function (st) { SCENES.forEach(function (sc) { STEPS.push({ st: st, sc: sc }); }); });

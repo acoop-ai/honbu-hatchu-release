@@ -290,7 +290,7 @@
   var MB = window.Mitsubachi || null;
   var WAIT_TEXT = '利用ガイドを読み込んでいます…';
   var waitH = null;
-  function placeBox() { status.classList.remove('is-loading'); status.classList.add('is-wait'); status.replaceChildren(); var p = el('div', 'wait-place'); status.append(p); return p; }
+  function placeBox() { status.classList.remove('is-loading'); status.classList.add('is-wait'); status.replaceChildren(); return status; }   // v2.15: 真ん中に寄せる箱は部品が作る（ミツバチ 0.3.2）
   function showWait() {
     if (MB) { waitH = MB.wait(placeBox(), { text: WAIT_TEXT }); return; }
     status.classList.add('is-loading'); status.replaceChildren(el('span', 'guide-status-text', WAIT_TEXT));
@@ -339,7 +339,7 @@
   }
 
   // ------------------------------------------------------------ 新しい版の自動の読み直し（v2.13・画面と同じ ver.js と比べる）。開いた直後でまだ何も押していない → 1回だけ読み直す／途中 → 知らせだけ
-  var GUIDE_VER = '2.14', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
+  var GUIDE_VER = '2.15', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
   ['pointerdown', 'keydown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
   window.__tenchaVer = function (v) {
     v = String(v || ''); if (!/^[0-9]+(\.[0-9]+){1,3}$/.test(v)) return;

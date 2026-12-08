@@ -3,6 +3,9 @@
 <head>
   <base target="_top">
   <meta charset="utf-8">
+  <!-- v2.15: 読み込める先の決まり（CSP）。台本は自分と Google のログインだけ・通信は自分・Google のログイン・GAS の窓口だけ・字の形は自分と Google の字形だけ。
+       画面の中に台本と押したときの動き（onclick 等）があるので 'unsafe-inline' は残す（ヒッスル・soneki と同じ段）。外から読む物を足すときは、ここも足す -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- v2.13: 電話でも幅に合わせて描く（前は 980 の幅で縮めて描いていた）。狭い幅では上の帯と絞り込みの帯を詰めて、表の枠に高さを残す（下の @media (max-width: 760px)） -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>テンチャク【惣菜】</title>
@@ -13,12 +16,12 @@
   <!-- Google Identity Services (GitHub Pages 版 4ドメイン認証) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
-  <link rel="stylesheet" href="mitsubachi.css?v=0.3.1">
-  <script src="mitsubachi.js?v=0.3.1" defer></script>
-  <script src="bee-demo.js?v=2.14" defer></script>
+  <link rel="stylesheet" href="mitsubachi.css?v=0.3.3">
+  <script src="mitsubachi.js?v=0.3.3" defer></script>
+  <script src="bee-demo.js?v=2.15" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.14" defer></script>
-  <script src="search-words.js?v=2.14" defer></script>
+  <script src="search-norm.js?v=2.15" defer></script>
+  <script src="search-words.js?v=2.15" defer></script>
 
   <style>
     /* =========================================================================
@@ -829,10 +832,6 @@
       color: #ffffff;
     }
 
-    /* 待ちのカードを、待っている所（本文の場所）の真ん中に（番号表 0.2.8 と同じ型・ハチの見本の「利用ガイドを開くとき」） */
-    .wait-place { flex: 1; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px;
-      --mb-surface: #ffffff; --mb-ink: var(--text-main); --mb-muted: var(--text-muted); --mb-line: #cbd5e1; --mb-btn-bg: #2563eb; --mb-btn-ink: #ffffff; --mb-btn-edge: #0f172a; }
-    .wait-place .mb-wait, .wait-place .mb-err { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, .08); max-width: min(560px, 100%); }
     /* ハチの見本（v2.13・番号表 0.2.9 と同じ形）: 上の帯と同じ所に見本の帯・左に場面の一覧（14）・場面の上に進める釦と説明（大きめ）。
        本物の幕（#loadingOverlay）は、見本の間だけ場面の置き場（一覧の右・説明の下）に収める（bee-demo.js が上と左を決める） */
     body.bee-demo-on .loading-overlay { top: var(--bd-top, 0px); left: var(--bd-left, 0px); width: auto; height: auto; right: 0; bottom: 0; }
@@ -869,7 +868,8 @@
     .bee-demo-cap .bd-still { margin: 0; font-size: 14px; font-weight: 700; }
     .bee-demo-shield { position: fixed; inset: 0; z-index: 9990; background: transparent; }
     .bee-demo-stage { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9995; background: var(--bg-main); overflow: auto; }
-    .bee-demo-stage.is-guide { background: #ffffff; display: flex; flex-direction: column; }
+    .bee-demo-stage.is-guide { background: #ffffff; display: flex; flex-direction: column;   /* v2.15: 真ん中に寄せる箱は部品が作る（ミツバチ 0.3.2）＝ここは色だけ */
+      --mb-surface: #ffffff; --mb-ink: var(--text-main); --mb-muted: var(--text-muted); --mb-line: #cbd5e1; --mb-btn-bg: #2563eb; --mb-btn-ink: #ffffff; --mb-btn-edge: #0f172a; }
     @media (max-width: 760px) {
       .bee-demo-bar { padding: 5px 8px; gap: 4px 8px; }
       .bee-demo-bar .bd-lead, .bee-demo-bar .bd-keys { display: none; }   /* スマホの幅: 帯は ← 元の画面へ戻る と名前だけ（キーは無い） */
@@ -897,7 +897,7 @@
     <header id="topbar">
       <div class="brand">
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.14（窓口の版はログインのあとに出ます）">v2.14</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.15（窓口の版はログインのあとに出ます）">v2.15</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1097,7 +1097,7 @@
         <p id="memoModalDateInfo" style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700;"></p>
         <div class="form-group">
           <label for="memoText">メモ内容 (例: チラシ掲載、イベント売込、値引き予定など)</label>
-          <input type="text" class="input-custom" id="memoText" placeholder="メモを入力してください...">
+          <input type="text" class="input-custom" id="memoText" maxlength="500" placeholder="メモを入力してください（500 字まで）">
         </div>
       </div>
       <div class="modal-footer">
@@ -1165,7 +1165,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.14'
+      APP_VERSION: '2.15'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====

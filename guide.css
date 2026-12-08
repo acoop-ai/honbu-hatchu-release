@@ -22,11 +22,9 @@ body.guide-page { display: flex; flex-direction: column; height: 100vh; overflow
 .guide-scroll { flex: 1; min-height: 0; overflow: auto; background: #fff; }
 .guide-status { padding: 16px; margin: 0; }
 .guide-status a { color: var(--brand); font-weight: 700; }
-/* 窓口の返事を待つ間（v2.13）: 本文の場所の真ん中にハチのカード（.wait-place＝番号表 0.2.8 と同じ型）。部品が読めない端末は回る印と字 */
-.guide-status.is-wait { padding: 0; height: 100%; display: flex; }
-.wait-place { flex: 1; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px;
+/* 窓口の返事を待つ間（v2.13）: 本文の場所の真ん中にハチのカード。v2.15: 真ん中に寄せる箱は部品が作る（0.3.2 の .mb-place）＝ここは高さと色だけ。部品が読めない端末は回る印と字 */
+.guide-status.is-wait { padding: 0; height: 100%; display: flex;
   --mb-surface: #fff; --mb-ink: var(--ink); --mb-muted: var(--ink2); --mb-line: var(--line2); --mb-btn-bg: #2563eb; --mb-btn-ink: #fff; --mb-btn-edge: var(--ink); }
-.wait-place .mb-wait, .wait-place .mb-err { background: #fff; border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, .08); max-width: min(560px, 100%); }
 .guide-status.is-loading::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--line2); border-top-color: var(--brand); border-radius: 50%; animation: gspin .8s linear infinite; }
 @keyframes gspin { to { transform: rotate(360deg); } }
 .guide-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; margin: 0; padding: 14px 16px 0; } /* v2.13: 1920 でも横幅を使い切る（前は最大 1400px で右が 276px 空いた）。文の行だけは長くしない（下の .gnotes） */
