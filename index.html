@@ -16,12 +16,12 @@
   <!-- Google Identity Services (GitHub Pages 版 4ドメイン認証) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
-  <link rel="stylesheet" href="mitsubachi.css?v=0.3.3">
-  <script src="mitsubachi.js?v=0.3.3" defer></script>
-  <script src="bee-demo.js?v=2.15" defer></script>
+  <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
+  <script src="mitsubachi.js?v=0.4.1" defer></script>
+  <script src="bee-demo.js?v=2.16" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.15" defer></script>
-  <script src="search-words.js?v=2.15" defer></script>
+  <script src="search-norm.js?v=2.16" defer></script>
+  <script src="search-words.js?v=2.16" defer></script>
 
   <style>
     /* =========================================================================
@@ -691,7 +691,7 @@
       align-items: center;
     }
 
-    /* 長い待ちの幕（v2.13・ハチ）: 押した直後は透明（押せなくするだけ）。0.3 秒を超えたら薄く敷いて、字の横に 8 の字に飛ぶハチのカード。
+    /* 長い待ちの幕（v2.13・ハチ）: 押した直後は透明（押せなくするだけ）。0.3 秒を超えたら薄く敷いて、字の横に動くハチのカード（v2.16 から部品 0.4.1＝出るたびに 8 の字〈半分〉・花の蜜〈2 割〉・はちみつ運び〈2 割〉・お昼寝〈1 割〉のどれか）。
        8 秒で字の下に「時間がかかっています」。30 秒は通信を打ち切って、同じ幕にハチの困り顔・理由・「もう一度」（やり直せば直る失敗だけ）。
        幕を出すか消すかは今までどおり style.display（flex／none）。ハチの部品が読めない端末は、前と同じ回る印と字。
        前の版の「ぼかし」（backdrop-filter）は、ハチが動く間に毎コマ下の画面を描き直すので外した */
@@ -897,7 +897,7 @@
     <header id="topbar">
       <div class="brand">
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.15（窓口の版はログインのあとに出ます）">v2.15</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.16（窓口の版はログインのあとに出ます）">v2.16</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1165,7 +1165,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.15'
+      APP_VERSION: '2.16'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====

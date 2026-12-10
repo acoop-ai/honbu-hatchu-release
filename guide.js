@@ -201,7 +201,7 @@
     var sec = el('section', 'guide-section gbee'); sec.id = 'g-bee';
     var h2 = el('h2', '', '待つ間のハチの絵'); h2.dataset.n = String(n); sec.append(h2);
     var cards = el('ol', 'gbee-scenes');
-    [['F', '', '長い待ち', '読み込みに 0.3 秒より長くかかったとき。8 の字に飛びます。8 秒を超えると「時間がかかっています」'],
+    [['F', '', '長い待ち', '読み込みに 0.3 秒より長くかかったとき。出るたびに 8 の字に飛ぶ・花の蜜を吸う・お昼寝・はちみつを運ぶ のどれか。8 秒を超えると「時間がかかっています」'],
       ['F', 'sad', 'つながらない・30 秒', '通信が切れた・30 秒たっても返事が無いとき。「もう一度」で続きから（ログインし直さなくてよい）'],
       ['3F', '', '空', '発注がまだ無い・絞り込みで0件のとき。「読み込み直す」「絞り込みを外す」']].forEach(function (x, i) {
       var li = el('li', 'gbee-scene'); li.append(num(i + 1));
@@ -284,7 +284,7 @@
   // 窓口が札を断った（7日を過ぎた・止められた）: 端末の札を捨てる（送った札のときだけ＝別のタブで入り直した新しい札は消さない。画面の clearSession_ と同じ）
   function dropSession(sent) { try { var o = JSON.parse(localStorage.getItem(SESSION_STORE_KEY) || 'null'); if (o && o.t === sent) localStorage.removeItem(SESSION_STORE_KEY); } catch (_) { /* 読めない端末 */ } }
 
-  // ------------------------------------------------------------ 待つ間（v2.13・ハチ）: 本文の場所の真ん中に、8 の字に飛ぶハチと「利用ガイドを読み込んでいます…」（0.3 秒たってから）。
+  // ------------------------------------------------------------ 待つ間（v2.13・ハチ）: 本文の場所の真ん中に、動くハチ（v2.16 から部品 0.4.1＝出るたびに 4 つの動きのどれか・8 の字が半分）と「利用ガイドを読み込んでいます…」（0.3 秒たってから）。
   //   8 秒で「時間がかかっています」・30 秒で待つのをやめて、困り顔のハチと理由と「もう一度読み込む」（通信の失敗・窓口の混雑も同じ）。
   //   ログインが要る・期限が切れた（人がすること）は、前と同じ字とリンク（ハチなし）。部品が読めない端末は前と同じ回る印と字
   var MB = window.Mitsubachi || null;
@@ -339,7 +339,7 @@
   }
 
   // ------------------------------------------------------------ 新しい版の自動の読み直し（v2.13・画面と同じ ver.js と比べる）。開いた直後でまだ何も押していない → 1回だけ読み直す／途中 → 知らせだけ
-  var GUIDE_VER = '2.15', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
+  var GUIDE_VER = '2.16', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
   ['pointerdown', 'keydown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
   window.__tenchaVer = function (v) {
     v = String(v || ''); if (!/^[0-9]+(\.[0-9]+){1,3}$/.test(v)) return;
