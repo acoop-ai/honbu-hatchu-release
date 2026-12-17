@@ -18,10 +18,10 @@
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
   <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
   <script src="mitsubachi.js?v=0.4.1" defer></script>
-  <script src="bee-demo.js?v=2.16" defer></script>
+  <script src="bee-demo.js?v=2.17" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.16" defer></script>
-  <script src="search-words.js?v=2.16" defer></script>
+  <script src="search-norm.js?v=2.17" defer></script>
+  <script src="search-words.js?v=2.17" defer></script>
 
   <style>
     /* =========================================================================
@@ -897,7 +897,7 @@
     <header id="topbar">
       <div class="brand">
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.16（窓口の版はログインのあとに出ます）">v2.16</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.17（窓口の版はログインのあとに出ます）">v2.17</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1046,13 +1046,8 @@
                   style="margin-left:auto; font-size:13px; font-weight:700;">← ダッシュボードに戻る</button>
         </div>
         
-        <div class="description-box">
-          <p><strong>使い方:</strong></p>
-          <p>1. 配布された本部発注書ExcelファイルをGoogleドライブにアップロードし、<strong>Googleスプレッドシート</strong>形式に変換して保存します。</p>
-          <p>2. 下記の「同期する発注書ファイル」一覧から、該当するスプレッドシートを選択します（直近で更新したものが上部に並びます）。</p>
-          <p>3. 「発注データを同期」ボタンをクリックすると、自動で解析され、店舗側の時系列グリッドに即座に反映されます。</p>
-          <p>※<strong>同一ファイルを再同期（上書き）しても、データが重複することはありません。</strong>月が異なる過去ファイルをインポートすると、過去の月別履歴として追加格納され、店舗主任が月を選択して確認できるようになります。</p>
-        </div>
+        <!-- 「使い方」の字は公開の画面に置かない（v2.17）: 本部の方のログインの返事（adminHelp）から applyAdminHelp_ が字として入れる -->
+        <div class="description-box" id="adminHelp" hidden></div>
         
         <div class="form-group">
           <label for="importDept">取り込む部門</label>
@@ -1165,7 +1160,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.16'
+      APP_VERSION: '2.17'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
@@ -1370,6 +1365,7 @@
       if (acct) acct.style.display = currentUserEmail ? 'block' : 'none';
       noteServerBuild_(info.build);
       applyHQPermission_(!!info.isHQ, !!info.isAdmin);
+      applyAdminHelp_(info.isHQ ? info.adminHelp : null);
       // ポータルの「利用ガイド」から来た（index.html?guide=1）: ログインできたら、利用ガイドのページへ移る（1回だけ）
       if (takeGuideFlag_()) { location.href = 'guide.html'; return; }
       if (info.stores && typeof info.stores === 'object') applyStores_(info.stores);
@@ -1392,6 +1388,26 @@
       if (dev) { dev.style.display = isHQ ? 'block' : 'none'; if (!isHQ) dev.open = false; }
       var clear = document.getElementById('clearDbBtn');
       if (clear) clear.style.display = isHQ && isAdmin ? 'inline-flex' : 'none';
+    }
+
+    // 管理者同期の画面の「使い方」（v2.17）: 窓口が本部の方にだけ返す字（{ title, lines: 段落ごとの [字, 太字なら 1] }）を、字として入れる。
+    //   返事に無い（本部でない・アカウントを替えた）ときは空にして隠す（前の人の字を残さない）
+    function applyAdminHelp_(help) {
+      var box = document.getElementById('adminHelp'); if (!box) return;
+      box.replaceChildren();
+      var lines = help && typeof help === 'object' && Array.isArray(help.lines) ? help.lines : [];
+      if (!lines.length) { box.hidden = true; return; }
+      var para = function (runs) {
+        var p = document.createElement('p');
+        (Array.isArray(runs) ? runs : []).forEach(function (r) {
+          if (!Array.isArray(r) || typeof r[0] !== 'string') return;
+          if (r[1]) { var b = document.createElement('strong'); b.textContent = r[0]; p.appendChild(b); } else p.appendChild(document.createTextNode(r[0]));
+        });
+        return p;
+      };
+      if (typeof help.title === 'string' && help.title) box.appendChild(para([[help.title, 1]]));
+      lines.forEach(function (runs) { box.appendChild(para(runs)); });
+      box.hidden = false;
     }
 
     // ?guide=1（ポータルの「利用ガイド」のボタン）: 印を覚えておき、ログインの後に1回だけ guide.html へ移る（Google の窓でのログインを挟んでも消えない）
