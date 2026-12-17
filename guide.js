@@ -6,7 +6,8 @@
 //   窓口の文字は全部 textContent（HTML として入れない）。見出しの番号はここで振る（節を減らしても番号がずれない）。
 //   型: 左に目次・右に本文・双方向に連動。移るときは滑らせて、着いた所を光らせる。
 //   v2.13: 「ひとつ前に戻る」「TOPに戻る」は上の帯の中（目次・本文を送っても同じ所で押せる＝原則0）。待つ間は本文の場所の真ん中にハチ（ミツバチの部品）・
-//          30 秒・通信の失敗は困り顔のハチと「もう一度読み込む」。いちばん下に節「待つ間のハチの絵」（画面の側の節＝窓口は変えない）と、生成AIの明示の1行。
+//          30 秒・通信の失敗は困り顔のハチと「もう一度読み込む」。いちばん下に節「待つ間のハチの絵」と、生成AIの明示の1行。
+//   v2.17: 節「待つ間のハチの絵」の字も窓口の節（id 'bee'）から受け取る（公開の画面に字を置かない）。画面に残すのは場面の絵（BEE_PICS）と選ぶ釦の部品だけ。
 (function () {
   // 窓口のアドレス（index.html の CONFIG.GAS_URL と同じ・tests/guide_test.js が同じかを確かめる）とログインの札の置き場（index.html と同じ）
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbwhb1kd2Zp12nSdBiNo3Ac87TBLd8pjw2gYX6OVQEANfJcyzdIsmNIADWbjgE_xtn4/exec';
@@ -195,36 +196,38 @@
   narrow.addEventListener('change', setTableTop);
   window.addEventListener('resize', setTableTop);
 
-  // 節「待つ間のハチの絵」（v2.13）: 出る3つの場面（止まった絵に番号の丸）・選ぶ所（もふ／むぎわら）・見本の入口（画面のハチの見本が開く）
-  function beeSection(n) {
+  var textList = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && x; }) : []; };
+  var stepsOf = function (a) { return Array.isArray(a) ? a.filter(function (s) { return s && typeof s.h === 'string'; }).map(function (s) { return { h: s.h, t: typeof s.t === 'string' ? s.t : '' }; }) : []; };
+  var str = function (x) { return typeof x === 'string' ? x : ''; };
+  // 節「待つ間のハチの絵」（v2.13・v2.17 から字は窓口の節）: 場面ごとの止まった絵に番号の丸・選ぶ所（もふ／むぎわら）・見本の入口（画面のハチの見本が開く）。
+  //   図「bee」＝場面の絵だけを画面に持つ（部品の描き方の値・窓口の steps の順）。字は全部、窓口の節から textContent で入れる
+  var BEE_PICS = [['F', ''], ['F', 'sad'], ['3F', '']];
+  function beeSection(n, s) {
     var M = window.Mitsubachi;
     var sec = el('section', 'guide-section gbee'); sec.id = 'g-bee';
-    var h2 = el('h2', '', '待つ間のハチの絵'); h2.dataset.n = String(n); sec.append(h2);
+    var h2 = el('h2', '', s.title); h2.dataset.n = String(n); sec.append(h2);
     var cards = el('ol', 'gbee-scenes');
-    [['F', '', '長い待ち', '読み込みに 0.3 秒より長くかかったとき。出るたびに 8 の字に飛ぶ・花の蜜を吸う・お昼寝・はちみつを運ぶ のどれか。8 秒を超えると「時間がかかっています」'],
-      ['F', 'sad', 'つながらない・30 秒', '通信が切れた・30 秒たっても返事が無いとき。「もう一度」で続きから（ログインし直さなくてよい）'],
-      ['3F', '', '空', '発注がまだ無い・絞り込みで0件のとき。「読み込み直す」「絞り込みを外す」']].forEach(function (x, i) {
+    stepsOf(s.steps).forEach(function (x, i) {
+      var p = BEE_PICS[i] || BEE_PICS[0];
       var li = el('li', 'gbee-scene'); li.append(num(i + 1));
-      var b = M.bee({ view: x[0], mood: x[1], size: 's56' }); b.setAttribute('aria-hidden', 'true');
-      li.append(b, el('strong', '', x[2]), el('span', 'gbee-t', x[3]));
+      var b = M.bee({ view: p[0], mood: p[1], size: 's56' }); b.setAttribute('aria-hidden', 'true');
+      li.append(b, el('strong', '', x.h), el('span', 'gbee-t', x.t));
       cards.append(li);
     });
     sec.append(cards);
-    var pick = el('div', 'gbee-pick');
-    pick.append(el('p', 'gbee-pick-title', 'ハチの絵を選ぶ（押すと、すぐ替わります）'));
-    M.picker(pick, { label: 'ハチの絵を選ぶ' });
-    var demo = el('a', 'gbee-demo', '▶ ハチの見本を見る'); demo.href = 'index.html?beedemo=1';
-    pick.append(demo, el('span', 'gbee-demo-t', '画面が開いて、14 の場面を1つずつ見られます（見るだけ）'));
-    sec.append(pick);
-    var ul = el('ul', 'gnotes');
-    ['選んだ絵は、このパソコンに覚えます。店のパソコンはみんなで使うので、選ぶと、そのパソコンを使う全員の絵が替わります（テンチャク・番号表など、同じ所の画面は全部同じ絵）。',
-      '0.3 秒より早く終わるときは、何も出ません。ログインの期限・使えないアカウントなど、人がすることのお知らせには、ハチは出しません（字だけ）。',
-      '画面の右上のアカウント（▾）からも、選ぶ・見本を見るができます。'].forEach(function (t) { ul.append(el('li', '', t)); });
-    sec.append(ul);
+    var pk = s.pick && typeof s.pick === 'object' ? s.pick : null;
+    if (pk) {
+      var pick = el('div', 'gbee-pick');
+      pick.append(el('p', 'gbee-pick-title', str(pk.title)));
+      M.picker(pick, { label: 'ハチの絵を選ぶ' });
+      var demo = el('a', 'gbee-demo', str(pk.demo)); demo.href = 'index.html?beedemo=1';
+      pick.append(demo, el('span', 'gbee-demo-t', str(pk.demoNote)));
+      sec.append(pick);
+    }
+    var items = textList(s.items);
+    if (items.length) { var ul = el('ul', 'gnotes'); items.forEach(function (t) { ul.append(el('li', '', t)); }); sec.append(ul); }
     return sec;
   }
-  var textList = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string' && x; }) : []; };
-  var stepsOf = function (a) { return Array.isArray(a) ? a.filter(function (s) { return s && typeof s.h === 'string'; }).map(function (s) { return { h: s.h, t: typeof s.t === 'string' ? s.t : '' }; }) : []; };
   function render(g) {
     document.title = String(g.title || document.title);
     var who = document.getElementById('guide-who'); if (g.who) { who.textContent = String(g.who) + '向け'; who.hidden = false; }
@@ -233,12 +236,17 @@
     var n = 0, lastFor = '', labels = {};
     sections.forEach(function (s) {
       var id = String(s.id || '').replace(/[^a-z0-9-]/gi, ''); if (!id || !s.title) return;
+      var isBee = id === 'bee';
+      if (isBee && !window.Mitsubachi) return;   // 部品が読めない端末では、ハチの節ごと出さない
       n++;
       var label = n + ' ' + String(s.title); labels[id] = { n: n, label: label };
-      var forWho = typeof s.forWho === 'string' ? s.forWho : '';
-      if (forWho && forWho !== lastFor) toc.append(el('div', 'tgroup', forWho)); lastFor = forWho;
+      var forWho = isBee ? '' : typeof s.forWho === 'string' ? s.forWho : '';
+      if (isBee) { if (lastFor && str(s.group)) toc.append(el('div', 'tgroup', s.group)); }   // 本部・管理者の目次では、前の節と区切る
+      else if (forWho && forWho !== lastFor) toc.append(el('div', 'tgroup', forWho));
+      lastFor = forWho;
       var a = el('a'); a.href = '#g-' + id; a.dataset.id = id; a.append(el('span', 'tn', n), el('span', '', s.title));
       a.addEventListener('click', function (e) { e.preventDefault(); jump(id, label); }); toc.append(a);
+      if (isBee) { box.append(beeSection(n, s)); return; }
       var sec = el('section', 'guide-section'); sec.id = 'g-' + id;
       var h2 = el('h2', '', s.title); h2.dataset.n = String(n); if (forWho) h2.append(el('span', 'gfor-tag', forWho));
       sec.append(h2);
@@ -251,15 +259,6 @@
       if (s.table && typeof s.table === 'object') sec.append(tableFig(s.table));
       box.append(sec);
     });
-    // いちばん下: 待つ間のハチの絵（v2.13・画面の側の節＝窓口を貼り直さない。中身は公開の部品の説明だけ）
-    if (window.Mitsubachi) {
-      n++;
-      var bl = n + ' 待つ間のハチの絵'; labels.bee = { n: n, label: bl };
-      if (lastFor) toc.append(el('div', 'tgroup', 'どなたでも'));
-      var ba = el('a'); ba.href = '#g-bee'; ba.dataset.id = 'bee'; ba.append(el('span', 'tn', n), el('span', '', '待つ間のハチの絵'));
-      ba.addEventListener('click', function (e) { e.preventDefault(); jump('bee', bl); }); toc.append(ba);
-      box.append(beeSection(n));
-    }
     var credit = el('p', 'gcredit', '生成物の作成にAIを利用しています。'); box.append(credit);   // 社内の生成AI利用ガイドライン 6.(4)・いちばん最後に小さく
     // 表の行 → くわしい節（番号は描いた節から。返されていない節を指す札は外す）
     box.querySelectorAll('.gtable .ggo').forEach(function (b) {
@@ -339,7 +338,7 @@
   }
 
   // ------------------------------------------------------------ 新しい版の自動の読み直し（v2.13・画面と同じ ver.js と比べる）。開いた直後でまだ何も押していない → 1回だけ読み直す／途中 → 知らせだけ
-  var GUIDE_VER = '2.16', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
+  var GUIDE_VER = '2.17', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
   ['pointerdown', 'keydown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
   window.__tenchaVer = function (v) {
     v = String(v || ''); if (!/^[0-9]+(\.[0-9]+){1,3}$/.test(v)) return;
