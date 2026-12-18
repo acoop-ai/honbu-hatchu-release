@@ -18,10 +18,10 @@
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
   <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
   <script src="mitsubachi.js?v=0.4.1" defer></script>
-  <script src="bee-demo.js?v=2.17" defer></script>
+  <script src="bee-demo.js?v=2.18" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.17" defer></script>
-  <script src="search-words.js?v=2.17" defer></script>
+  <script src="search-norm.js?v=2.18" defer></script>
+  <script src="search-words.js?v=2.18" defer></script>
 
   <style>
     /* =========================================================================
@@ -897,7 +897,7 @@
     <header id="topbar">
       <div class="brand">
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.17（窓口の版はログインのあとに出ます）">v2.17</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.18（窓口の版はログインのあとに出ます）">v2.18</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1160,7 +1160,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.17'
+      APP_VERSION: '2.18'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
@@ -1218,7 +1218,11 @@
         }
         localStorage.removeItem(SESSION_STORE_KEY);
       } catch (_) {}
+      dropGuideImages_();
     }
+    // 利用ガイドの写真の覚え（v2.18・guide.js の IMG_CACHE と同じ名前）。札を捨てる（サインアウト・期限切れ・取り消し）ときに一緒に消す
+    var GUIDE_IMG_CACHE = 'tenchaku-guide-img-v1', GUIDE_IMG_MARK = 'tenchaku_gimg_e';   // 印＝guide.js の IMG_MARK（写真を覚えた札の期限の時刻）
+    function dropGuideImages_() { try { localStorage.removeItem(GUIDE_IMG_MARK); if (window.isSecureContext && window.caches) window.caches.delete(GUIDE_IMG_CACHE).catch(function () {}); } catch (_) { /* 覚えが無い端末 */ } }
     // 別のタブで、入り直した・サインアウトした: このタブの札も合わせる（サインアウトした札を、開いたままのタブが持ち続けない）
     window.addEventListener('storage', function (e) {
       if (e.key !== SESSION_STORE_KEY && e.key !== null) return;
