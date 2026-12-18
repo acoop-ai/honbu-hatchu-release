@@ -18,10 +18,10 @@
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
   <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
   <script src="mitsubachi.js?v=0.4.1" defer></script>
-  <script src="bee-demo.js?v=2.18" defer></script>
+  <script src="bee-demo.js?v=2.19" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.18" defer></script>
-  <script src="search-words.js?v=2.18" defer></script>
+  <script src="search-norm.js?v=2.19" defer></script>
+  <script src="search-words.js?v=2.19" defer></script>
 
   <style>
     /* =========================================================================
@@ -231,6 +231,33 @@
       .filter-actions .btn { padding: 4px 8px; font-size: 12px; }
     }
 
+    /* 左の画面の地図（v2.19）: 店を選ぶ・発注の表（月ごとの発注書）・管理者同期・利用ガイド。いまの所に色の面と「いまここ」。
+       同じ月に発注書が2つ以上あるときは、月の見出しの下に名前で並べる。電話の幅（760 以下）は「☰ 地図」で開け閉め */
+    .app-body { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+    .app-main { flex: 1 1 auto; min-width: 0; }
+    .side-nav { flex: 0 0 172px; width: 172px; position: sticky; top: 66px; max-height: calc(100vh - 76px); overflow: auto; background: var(--card-bg); border: var(--card-border-thick); border-radius: 8px; box-shadow: var(--shadow-solid); padding: 8px 6px; font-size: 13px; }
+    .side-nav[hidden] { display: none; }
+    .side-head { font-size: 11px; font-weight: 800; color: var(--text-muted); padding: 2px 8px 6px; }
+    .side-tree, .side-tree ul { list-style: none; margin: 0; padding: 0; }
+    .side-tree ul { padding-left: 10px; }
+    .side-item { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; font: inherit; font-weight: 700; color: var(--text-main); cursor: pointer; text-decoration: none; min-height: 30px; }
+    .side-item:hover { background: #eef2f7; }
+    .side-item[aria-current="page"] { background: #dbeafe; color: #1e3a8a; box-shadow: inset 3px 0 0 #1e3a8a; }
+    .side-here { margin-left: auto; font-size: 10px; font-weight: 800; color: #ffffff; background: #1e3a8a; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+    .side-month { font-size: 11px; font-weight: 800; color: var(--text-muted); padding: 6px 8px 2px; }
+    .side-sub .side-item { font-weight: 600; }
+    .side-toggle { display: none; }
+    .side-backdrop { display: none; }
+    @media (max-width: 760px) {
+      .side-toggle { display: inline-flex; padding: 4px 8px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+      .brand { gap: 6px; min-width: 0; }
+      .brand-logo { white-space: nowrap; }
+      .side-toggle[hidden] { display: none; }
+      .app-container .side-nav { position: fixed; top: 0; bottom: 0; left: 0; width: min(82vw, 300px); max-height: none; z-index: 1001; border-radius: 0 8px 8px 0; transform: translateX(-105%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; }
+      body.side-open .app-container .side-nav { transform: none; visibility: visible; transition: transform .18s ease; }
+      body.side-open .side-backdrop { display: block; position: fixed; inset: 0; background: rgba(15, 23, 42, .35); z-index: 1000; }
+    }
+
     /* Panels & Views */
     .panel {
       display: none;
@@ -350,6 +377,15 @@
       align-items: center;
       margin-left: auto; /* ボタン群を右端へ寄せる */
     }
+    /* v2.19: 左の地図を足した分、PC の幅（1360 以上）では絞り込みの帯を1行に保つ（欄を少しずつ縮める・部門と釦は縮めない・発注書はあまり縮めない） */
+    @media (min-width: 1360px) {
+      .filters-bar { flex-wrap: nowrap; }
+      .filters-bar .filter-group { flex: 0 1 auto; min-width: 120px; }
+      .filters-bar .filter-group:nth-child(2) { flex-shrink: 0; }
+      .filters-bar .filter-group:nth-child(3) { flex-shrink: 0.4; }
+      .filters-bar .filter-group:nth-child(5) { flex-shrink: 1.2; }
+      .filter-actions { flex: 0 0 auto; }
+    }
 
     /* Grid Container */
     .grid-container {
@@ -369,12 +405,26 @@
        上の帯と選ぶ帯の実際の高さ（折り返し・文字の大きさで変わる）を引いた残りを表の枠に渡すので、
        枠の下端と横のバーがいつも画面の中にあり、ページは縦に送らない（送るのは表の枠の中だけ）。
        画面の切り替え（showPanel）で .fit-screen を付け外しする。 */
+    @media (min-height: 480px) and (min-width: 761px) {
+      .app-container.fit-screen .side-nav { position: static; max-height: none; }
+    }
     @media (min-height: 480px) {
       .app-container.fit-screen {
         height: 100vh;
         height: 100dvh;
       }
-      .app-container.fit-screen > #dashboardPanel.active {
+      /* v2.19: 発注の表は、左の地図の右（.app-main）の中で画面の高さに収める */
+      .app-container.fit-screen > .app-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        align-items: stretch;
+      }
+      .app-container.fit-screen .app-main {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .app-container.fit-screen .app-main > #dashboardPanel.active {
         flex: 1 1 auto;
         min-height: 0;
         display: flex;
@@ -691,6 +741,40 @@
       align-items: center;
     }
 
+    /* 管理者同期（v2.19）: 左＝取り込み・右＝発注書の一覧と記録（狭い幅では縦に並ぶ） */
+    .admin-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: center; margin: 20px 0; }
+    .admin-wrap > .admin-box { margin: 0; flex: 1 1 480px; min-width: 0; }
+    .admin-box.book-box { max-width: 760px; }
+    #bookAdmin[hidden] { display: none; }
+    .book-box h3 { font-size: 15px; margin: 0 0 8px; color: var(--accent-blue); }
+    .book-box h4 { font-size: 13px; margin: 14px 0 0; }
+    .book-scroll { max-height: 56vh; overflow-y: auto; overflow-x: hidden; border: 1px solid #e2e8f0; border-radius: 6px; }
+    .book-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; table-layout: fixed; }
+    .book-table th, .book-table td { border-bottom: 1px solid #e2e8f0; padding: 6px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+    .book-table th { position: sticky; top: 0; z-index: 1; background: #f8fafc; font-size: 11px; color: var(--text-muted); font-weight: 800; }
+    .book-table .c-name { width: 22%; } .book-table .c-src { width: 22%; } .book-table .c-rows { width: 8%; text-align: right; } .book-table .c-at { width: 20%; } .book-table .c-act { width: 28%; }   /* 名前・消すの釦 2 つが切れない幅（箱 520px で 145px） */
+    .book-table.no-act .c-act { display: none; }   /* 名前・消すが無い（管理者でない）ときは列ごと出さない */
+    .book-table.no-act .c-name { width: 30%; } .book-table.no-act .c-src { width: 34%; } .book-table.no-act .c-rows { width: 10%; } .book-table.no-act .c-at { width: 26%; }   /* 残りの列で幅を使い切る */
+    .book-table .book-who { display: block; }
+    .book-table td.c-rows { font-variant-numeric: tabular-nums; }
+    .book-table .book-src, .book-table .book-at { color: var(--text-muted); font-size: 11px; }
+    .book-table .c-act { white-space: nowrap; }
+    .book-table .btn { padding: 3px 8px; font-size: 12px; box-shadow: 1px 1px 0 0 rgba(15, 23, 42, 1); }
+    .book-month-row td { background: #f1f5f9; font-weight: 800; font-size: 12px; color: #334155; }
+    .book-rename { width: 100%; padding: 4px 6px; font-size: 12.5px; }
+    .book-log { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+    .book-log li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 2px; border-bottom: 1px dashed #e2e8f0; }
+    .book-log .log-at { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .book-log .log-op { font-weight: 800; }
+    .book-log .log-done { font-size: 11px; color: #475569; background: #e2e8f0; border-radius: 4px; padding: 0 5px; }
+    .book-log .btn { margin-left: auto; padding: 3px 8px; font-size: 12px; box-shadow: 1px 1px 0 0 rgba(15, 23, 42, 1); }
+    @media (max-width: 760px) {
+      .book-table .c-src, .book-table .c-at { display: none; }
+      .book-table .c-name { width: 46%; } .book-table .c-rows { width: 14%; } .book-table .c-act { width: 40%; }
+      .book-table.no-act .c-name { width: 76%; } .book-table.no-act .c-rows { width: 24%; }
+    }
+
+
     /* 長い待ちの幕（v2.13・ハチ）: 押した直後は透明（押せなくするだけ）。0.3 秒を超えたら薄く敷いて、字の横に動くハチのカード（v2.16 から部品 0.4.1＝出るたびに 8 の字〈半分〉・花の蜜〈2 割〉・はちみつ運び〈2 割〉・お昼寝〈1 割〉のどれか）。
        8 秒で字の下に「時間がかかっています」。30 秒は通信を打ち切って、同じ幕にハチの困り顔・理由・「もう一度」（やり直せば直る失敗だけ）。
        幕を出すか消すかは今までどおり style.display（flex／none）。ハチの部品が読めない端末は、前と同じ回る印と字。
@@ -814,10 +898,13 @@
       font-size: 13px;
     }
 
+    .toast { pointer-events: none; }
     .toast.show {
       transform: translateY(0);
       opacity: 1;
+      pointer-events: auto;
     }
+    .toast .toast-act { margin-left: 12px; background: #ffffff; color: #0f172a; border: 2px solid #0f172a; border-radius: 6px; padding: 3px 10px; font: inherit; font-weight: 800; cursor: pointer; }
 
     .toast-success {
       background: var(--accent-emerald);
@@ -896,8 +983,10 @@
     <!-- Header -->
     <header id="topbar">
       <div class="brand">
+        <!-- 電話の幅だけ: 左の画面の地図を開け閉めする（v2.19） -->
+        <button type="button" class="btn btn-secondary side-toggle" id="sideToggle" aria-controls="sideNav" aria-expanded="false" onclick="toggleSide_()" hidden>☰ 地図</button>
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.18（窓口の版はログインのあとに出ます）">v2.18</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.19（窓口の版はログインのあとに出ます）">v2.19</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -927,6 +1016,14 @@
       <button type="button" class="btn btn-primary" id="verNoteBtn" onclick="location.reload()">読み直す</button>
     </div>
 
+    <!-- v2.19: 左の画面の地図（ログインのあと）と、その右の画面 -->
+    <div class="app-body">
+    <div class="side-backdrop" onclick="toggleSide_(false)"></div>
+    <aside class="side-nav" id="sideNav" aria-label="画面の地図" hidden>
+      <div class="side-head">画面の地図</div>
+      <ul class="side-tree" id="sideTree"></ul>
+    </aside>
+    <div class="app-main">
     <!-- Main Screens -->
     
     <!-- Screen 0: Google 4ドメイン認証 -->
@@ -1000,8 +1097,8 @@
               <option value="惣菜">惣菜部門</option>
             </select>
           </div>
-          <div class="filter-group" style="width: 150px;">
-            <label for="monthFilter">対象月</label>
+          <div class="filter-group" style="width: 200px;">
+            <label for="monthFilter">発注書</label>
             <select class="select-custom" id="monthFilter" onchange="onMonthChange()">
               <option value="">読み込み中...</option>
             </select>
@@ -1038,6 +1135,7 @@
 
     <!-- Screen 3: Admin Import View -->
     <div class="panel" id="adminPanel">
+      <div class="admin-wrap">
       <div class="admin-box">
         <div class="admin-title">
           <span>⚙</span> 管理者Googleドライブ同期
@@ -1045,19 +1143,19 @@
           <button class="btn btn-secondary" onclick="showDashboard()" title="通常の発注一覧画面に戻ります"
                   style="margin-left:auto; font-size:13px; font-weight:700;">← ダッシュボードに戻る</button>
         </div>
-        
+
         <!-- 「使い方」の字は公開の画面に置かない（v2.17）: 本部の方のログインの返事（adminHelp）から applyAdminHelp_ が字として入れる -->
         <div class="description-box" id="adminHelp" hidden></div>
-        
+
         <div class="form-group">
           <label for="importDept">取り込む部門</label>
-          <select class="select-custom" id="importDept">
+          <select class="select-custom" id="importDept" onchange="loadBookAdmin_()">
             <option value="惣菜">惣菜部門</option>
             <option value="精肉">精肉部門</option>
             <option value="鮮魚">鮮魚部門</option>
           </select>
         </div>
-        
+
         <div class="form-group">
           <label for="driveFileSelect">同期する発注書ファイル (Googleドライブ内)</label>
           <div class="file-select-layout">
@@ -1067,7 +1165,15 @@
             <button class="btn btn-secondary btn-refresh" onclick="scanDriveFiles()" title="Googleドライブのファイルの一覧を読み直す">🔄</button>
           </div>
         </div>
-        
+
+        <!-- 取り込み方（v2.19）: 既定は新しい発注書として足す（同じ月の前の発注書は残る）。前の発注書を新しい中身に替えるときだけ、入れ替える先を選ぶ -->
+        <div class="form-group">
+          <label for="importMode">取り込み方</label>
+          <select class="select-custom" id="importMode">
+            <option value="">新しい発注書として足す（前の発注書は残す）</option>
+          </select>
+        </div>
+
         <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 25px; flex-wrap: wrap;">
           <!-- 全消しは管理者だけ（v2.12: 管理者のアカウントにだけ出す。本当の関所は窓口） -->
           <button class="btn btn-danger" id="clearDbBtn" onclick="runClearDatabase()" style="display: none; margin-right: auto;">⚠️ DB全初期化</button>
@@ -1076,6 +1182,22 @@
         </div>
 
         <pre id="inspectOutput" style="display:none; margin-top:15px; padding:12px; background:#0f172a; color:#e2e8f0; border:2px solid #0f172a; border-radius:6px; font-size:11px; line-height:1.4; max-height:360px; overflow:auto; white-space:pre-wrap; word-break:break-all;"></pre>
+      </div>
+
+      <!-- 発注書の一覧と記録（v2.19）: 窓口の返事（getExcelFilesInDrive の books・listBooks）から renderBookAdmin_ が字として入れる。名前を変える・消すは管理者だけ（本当の関所は窓口） -->
+      <section class="admin-box book-box" id="bookAdmin" aria-labelledby="bookAdminTitle" hidden>
+        <h3 id="bookAdminTitle">発注書の一覧</h3>
+        <div class="book-scroll">
+          <table class="book-table" id="bookTable">
+            <thead><tr><th class="c-name">名前</th><th class="c-src">元のファイル</th><th class="c-rows">行</th><th class="c-at">取り込み</th><th class="c-act"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <h4>記録</h4>
+        <ul class="book-log" id="bookLog"></ul>
+      </section>
+      </div>
+    </div>
       </div>
     </div>
     <p class="genai-credit">生成物の作成にAIを利用しています。</p>
@@ -1148,6 +1270,12 @@
     var gridMatrix = [];
     var uniqueSuppliers = [];
     var monthsList = [];
+    var booksList = [];        // 発注書（v2.19・新しい月から・同じ月は取り込んだ順）[{ key, month, label, rows }]
+    var bookAdmin_ = null;     // 管理者同期の一覧と記録（窓口の返事）
+    var booksStale_ = false;   // 名前を変えた・消した・戻した → 発注の表へ戻るときに読み直す
+    var pendingBook_ = '';     // 読み直したあとに開く発注書（取り込み・元に戻すのあと）
+    var gridRecs_ = null;      // いま表に出している発注の行（並べ替えの数はこの中から取る）
+    var dashLoading_ = false;
     var fileMonths = {};
     var loadingWatchdog = null;
     var allStores = {};
@@ -1160,7 +1288,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.18'
+      APP_VERSION: '2.19'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
@@ -1743,8 +1871,10 @@
       var key = filterStateKey_();
       if (!key) return;
       try {
+        var bk = currentBook_();
         localStorage.setItem(key, JSON.stringify({
-          month:    (document.getElementById('monthFilter')    || {}).value || '',
+          book:     bk ? bk.key : '',
+          month:    bk ? bk.month : '',   // 前の版の画面（月で選ぶ）が読んでも、同じ月が開く
           supplier: (document.getElementById('supplierFilter') || {}).value || '',
           search:   (document.getElementById('searchFilter')   || {}).value || ''
         }));
@@ -1758,11 +1888,9 @@
       try { st = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { st = null; }
       if (!st) return;
       var mf = document.getElementById('monthFilter');
-      if (mf && st.month) {
-        for (var i = 0; i < mf.options.length; i++) {
-          if (mf.options[i].value === st.month) { mf.value = st.month; break; }
-        }
-      }
+      // 発注書（v2.19）で覚えた物が無ければ、前の版で覚えた月の1つめの発注書
+      var want = st.book && bookHas_(st.book) ? st.book : (st.month ? firstBookOfMonth_(st.month) : '');
+      if (mf && want) mf.value = want;
       // 月が変わり得るので取引先候補を組み直してから取引先を復元
       buildSupplierFilter();
       var sf = document.getElementById('supplierFilter');
@@ -1825,6 +1953,9 @@
       if (app) app.classList.toggle("fit-screen", panelId === "dashboardPanel");
       updateNav_(panelId);   // ← ひとつ前に戻る の行き先（押せない画面では薄く）
       closeAcctMenu_();
+      renderSide_();         // 左の画面の地図の「いまここ」（v2.19）
+      // 管理者同期で名前を変えた・消した・戻したあと、発注の表へ戻ったら読み直す（すぐあとに読む所があれば、そちらに任せる）
+      if (panelId === 'dashboardPanel' && booksStale_ && currentStoreCode) setTimeout(function () { if (booksStale_ && !dashLoading_ && currentStoreCode) loadDashboardData(); }, 0);
     }
 
     function showDashboard() {
@@ -1854,8 +1985,11 @@
     async function scanDriveFiles() {
       showLoading("Googleドライブ内のファイルを検索中...");
       try {
-        var files = await callGAS('getExcelFilesInDrive');
+        // v2.19: 発注書の一覧と記録も同じ返事で受け取る（往復を増やさない）。前の版の窓口はファイルの並びだけを返す
+        var res = await callGAS('getExcelFilesInDrive', { withBooks: true, department: bookDeptNow_() });
         hideLoading();
+        var files = Array.isArray(res) ? res : ((res && res.files) || []);
+        renderBookAdmin_(res && !Array.isArray(res) ? res.books : null);
         var select = document.getElementById("driveFileSelect");
         select.innerHTML = "";
 
@@ -1880,6 +2014,7 @@
      */
     async function loadDashboardData() {
       var dept = document.getElementById("deptSelect").value;
+      booksStale_ = false; dashLoading_ = true;
       showLoading("発注データを読み込んでいます...");
 
       try {
@@ -1891,6 +2026,7 @@
         pinned = res.pinned;
         alerts = res.alerts;
         monthsList = res.months;
+        booksList = booksFromRes_(res);
         latestViewStats = res.viewStats;
         fileMonths = res.fileMonths || {};
 
@@ -1901,9 +2037,14 @@
 
         buildMonthFilter();
         buildSupplierFilter();
-        restoreFilterState_();   // 店舗ごとの前回フィルタ状態を復元（月→取引先→検索）
+        restoreFilterState_();   // 店舗ごとの前回フィルタ状態を復元（発注書→取引先→検索）
+        if (pendingBook_) {      // 取り込み・元に戻すのあと: その発注書を開く（v2.19）
+          if (bookHas_(pendingBook_)) { document.getElementById('monthFilter').value = pendingBook_; buildSupplierFilter(); saveFilterState_(); }
+          pendingBook_ = '';
+        }
         updateAlertsBadge();
         buildGrid();
+        renderSide_();
         scheduleSearchKeys_();   // 表を描いたあと、手の空いた間に商品検索の字を作る（はじめて打ったときに待たせない）
       } catch (err) {
         failLoading_(err, {
@@ -1911,37 +2052,31 @@
           // 閉じた: 表がまだ前の店（または空）のまま。上の帯の店とちがう表を、黙って見せない
           close: function () { if (gridStoreCode_ !== currentStoreCode) showGridEmpty_('notLoaded'); }
         });
-      }
+      } finally { dashLoading_ = false; }
     }
     var gridStoreCode_ = '';   // いま表に出ている発注データの店（読み込めなかったときに、上の帯の店とちがう表を見せないため）
 
     /**
-     * 対象月フィルタの構築
+     * 発注書の選び（v2.19・前は対象月）。同じ月に2つ以上あれば、月のあとの名前で見分ける（例 2026年12月 催事）。
+     *   値＝発注書の鍵。窓口が前の版なら、鍵＝月（前と同じ）
      */
     function buildMonthFilter() {
       var filter = document.getElementById("monthFilter");
       var oldVal = filter.value;
-      filter.innerHTML = "";
-      
-      if (monthsList.length === 0) {
-        filter.innerHTML = '<option value="">データなし</option>';
+      filter.textContent = "";
+
+      if (booksList.length === 0) {
+        filter.appendChild(el_('option', '', 'データなし')).value = '';
         return;
       }
-      
-      monthsList.forEach(function(m) {
-        if (!/^\d{4}-\d{2}$/.test(m)) return; // 壊れた月キーは対象月に出さない（防御）
-        var opt = document.createElement("option");
-        opt.value = m;
-        var parts = m.split('-');
-        opt.textContent = parts[0] + "年" + parts[1] + "月";
+
+      booksList.forEach(function(b) {
+        var opt = el_('option', '', bookTitle_(b));
+        opt.value = b.key;
         filter.appendChild(opt);
       });
-      
-      if (monthsList.indexOf(oldVal) !== -1) {
-        filter.value = oldVal;
-      } else {
-        filter.value = monthsList[0];
-      }
+
+      filter.value = bookHas_(oldVal) ? oldVal : booksList[0].key;
     }
 
     /**
@@ -1955,9 +2090,8 @@
 
       var supplierOrder = [];
       rawOrders.forEach(function(o) {
-        // batch月(取込バッチが属する月)基準。選択中の月のバッチの取引先だけ候補に載せる
-        var recMonth = o.batchMonth || "";
-        if (monthVal && recMonth !== monthVal) return;
+        // 発注書（v2.19・前は batch月）基準。選んだ発注書の取引先だけ候補に載せる
+        if (monthVal && bookOf_(o) !== monthVal) return;
         if (o.supplier && supplierOrder.indexOf(o.supplier) === -1) {
           supplierOrder.push(o.supplier);
         }
@@ -1982,6 +2116,7 @@
       buildSupplierFilter();
       saveFilterState_();
       buildGrid();
+      renderSide_();
     }
 
     /**
@@ -2132,9 +2267,11 @@
     // 利用ガイド（v2.12）: 別のページ guide.html（新しいタブ）。本文はログインの後に窓口から受け取る（公開の画面に本文を置かない）。
     //   ポータルのボタンは index.html?guide=1 で開く → ログインの後に guide.html へ移る（下の GUIDE_FLAG_KEY）。
 
+    // 並べ替えの数は、いま表に出している発注書の行から取る（v2.19: 同じ月のほかの発注書の数を拾わない）
     function getQtyOnProduct(date, productCode) {
-      for (var i = 0; i < rawOrders.length; i++) {
-        var o = rawOrders[i];
+      var recs = gridRecs_ || rawOrders;
+      for (var i = 0; i < recs.length; i++) {
+        var o = recs[i];
         if (o.date === date && o.productCode === productCode) {
           return o.quantity || 0;
         }
@@ -2143,8 +2280,9 @@
     }
     
     function getQtyOnDate(productCode, date) {
-      for (var i = 0; i < rawOrders.length; i++) {
-        var o = rawOrders[i];
+      var recs = gridRecs_ || rawOrders;
+      for (var i = 0; i < recs.length; i++) {
+        var o = recs[i];
         if (o.productCode === productCode && o.date === date) {
           return o.quantity || 0;
         }
@@ -2186,10 +2324,9 @@
       var searchQ = searchQuery_(document.getElementById("searchFilter").value), hitOf = {};
 
       var filteredRecords = rawOrders.filter(function(o) {
-        // batch月(取込バッチが属する月)のタブに、そのバッチの中身を実日付のまま表示する。
-        // （9月発注書に混じる8月31日・10月1日等の隣月日付も、9月タブ内にそのまま出す）
-        var recMonth = o.batchMonth || "";
-        var matchMonth = !monthVal || recMonth === monthVal;
+        // 選んだ発注書（v2.19・前は batch月）の中身を実日付のまま表示する。
+        // （9月発注書に混じる8月31日・10月1日等の隣月日付も、9月の発注書の中にそのまま出す）
+        var matchMonth = !monthVal || bookOf_(o) === monthVal;
         var matchSup = !supplierVal || o.supplier === supplierVal;
         if (!matchMonth || !matchSup) return false;
         if (!searchQ) return true;
@@ -2197,6 +2334,7 @@
         if (h === undefined) h = hitOf[id] = searchHit_(o, searchQ);
         return h;
       });
+      gridRecs_ = filteredRecords;
       
       var dates = {};
       var products = {};
@@ -2680,7 +2818,8 @@
       var dept = document.getElementById("deptSelect").value || "惣菜";
       var d = new Date();
       var ymd = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2);
-      var fileName = (dept + "部門_店舗別発注確認書_" + currentStoreName + "_" + ymd).replace(/[\\\/:*?"<>|]/g, "_") + ".xlsx";
+      var bk = currentBook_();   // v2.19: どの発注書の表か、ファイルの名前で分かる（例 2026年12月 催事）
+      var fileName = (dept + "部門_店舗別発注確認書_" + currentStoreName + "_" + (bk ? bookTitle_(bk) + "_" : "") + ymd).replace(/[\\\/:*?"<>|]/g, "_") + ".xlsx";
       try {
         var blob = buildOrderXlsx_(dateHeaders, productHeaders, gridMatrix);
         var a = document.createElement("a");
@@ -2901,25 +3040,29 @@
         showToast("同期するファイルを選択してください。", "warning");
         return;
       }
-      await doImport(fileId, dept, false);
+      var mode = document.getElementById("importMode");
+      await doImport(fileId, dept, false, mode ? mode.value : '');
     }
 
-    // 実際の同期処理。confirmOverwrite=false で呼ぶと、同月が既に取込済みなら確認を挟む。
+    // 実際の同期処理（v2.19）: ふつうは新しい発注書として足す（同じ月の前の発注書は残る）。replaceBook を渡したときだけ、その発注書を入れ替える。
+    //   同じ中身はもう一度取り込んでも増えない（窓口がその発注書を返す）。前の版の窓口（needsConfirm を返す）では、前と同じ確認を挟む。
     // 取り込み（同期）は、窓口が受け取ったら最後まで走る（画面が待つのをやめても止まらない）。
     //   なので 30 秒で打ち切らない: 8 秒で「時間がかかっています」・30 秒で「まだ取り込んでいます」・窓口の時間の上限（6 分）を過ぎても返事が無いときだけ止める
     var IMPORT_GIVEUP_MS = 390000, IMPORT_STILL_MS = 30000;
-    async function doImport(fileId, dept, confirmOverwrite) {
+    async function doImport(fileId, dept, confirmOverwrite, replaceBook) {
       showLoading("発注書を解析・同期中…", { slowText: '時間がかかっています（大きな発注書は 1 分ほどかかります）…', maxMs: IMPORT_GIVEUP_MS + 10000,
         later: [IMPORT_STILL_MS, 'まだ取り込んでいます。終わるまで、この画面のままお待ちください…'] });
       try {
-        var res = await callGAS('parseSpreadsheetById', { fileId: fileId, department: dept, confirmOverwrite: confirmOverwrite }, { timeoutMs: IMPORT_GIVEUP_MS });
+        var req = { fileId: fileId, department: dept, confirmOverwrite: confirmOverwrite };
+        if (replaceBook) req.replaceBook = replaceBook;
+        var res = await callGAS('parseSpreadsheetById', req, { timeoutMs: IMPORT_GIVEUP_MS });
         hideLoading();
 
         // 同じ月が既に取込済み → 上書き確認
         if (res && res.needsConfirm) {
           var monthLabel = res.batchMonth ? res.batchMonth.replace("-", "年") + "月" : "この月";
           if (confirm("【" + monthLabel + "】は既に取込済みです（" + res.existingCount + "件）。\n最新の内容で上書き更新しますか？\n※他の月のデータには影響しません。")) {
-            await doImport(fileId, dept, true);
+            await doImport(fileId, dept, true, replaceBook);
           } else {
             showToast("取込を中止しました（既存データは変更していません）。", "warning");
           }
@@ -2947,6 +3090,13 @@
           exclNote = " ／ 取り込まなかったシート: " + fmtExcluded(res.excludedSheets);
         }
 
+        // 入れ替える先が見つからない・月がちがう など（v2.19・窓口が理由を返す）
+        if (res && res.success === false && res.reason) {
+          showToast(res.reason, "error");
+          if (bookAdmin_) loadBookAdmin_();
+          return;
+        }
+
         // 有効データ無し（日付エラー・全タブが別月/非表示 等が原因）
         if (res && res.success === false) {
           if (res.excludedSheets && res.excludedSheets.length > 0) {
@@ -2957,15 +3107,25 @@
           return;
         }
 
-        if (res.missingNames && res.missingNames.length > 0) {
+        var bkT = res.book ? bookTitle_({ month: String(res.book).slice(0, 7), label: res.label }) : '';
+        var modeEl = document.getElementById("importMode"); if (modeEl) modeEl.value = '';
+        if (res.mode === 'same') {
+          showToast("同じ中身の発注書があります（「" + bkT + "」）。新しくは作らず、その発注書を開きます。", "warning");
+        } else if (res.mode === 'replace') {
+          showToast("「" + bkT + "」を新しい中身に入れ替えました（" + res.recordCount + " 件・前の " + (res.replacedRows || 0) + " 件は控えへ）。" + exclNote, "success",
+            res.opId ? { label: '元に戻す', fn: function () { undoBookOp(null, String(res.opId), dept); } } : null);
+        } else if (res.missingNames && res.missingNames.length > 0) {
           showToast("同期完了(" + res.recordCount + "件)。ただし商品名を取得できなかったコードが " + res.missingNames.length + "件あります → " + res.missingNames.join(", ") + "（元ファイルの見出し構造を確認してください）" + exclNote, "warning");
         } else if (exclNote) {
           showToast("同期完了！ '" + res.fileName + "' から " + res.recordCount + " レコードをインポートしました。" + exclNote, "warning");
         } else {
-          showToast("同期完了！ '" + res.fileName + "' から " + res.recordCount + " レコードをインポートしました。", "success");
+          var keep = res.sameMonth && res.sameMonth.length ? " 同じ月の「" + res.sameMonth.join("」「") + "」は残して、別の発注書「" + bkT + "」にしました。" : "";
+          showToast("同期完了！ '" + res.fileName + "' から " + res.recordCount + " レコードをインポートしました。" + keep, "success");
         }
 
+        if (res.book) pendingBook_ = String(res.book);   // 読み直したら、取り込んだ発注書を開く
         if (currentStoreCode) {
+          booksStale_ = false;
           showDashboard();
           loadDashboardData();
         } else {
@@ -2974,11 +3134,11 @@
       } catch (err) {
         if (err && err.retryable && err.kind === 'busy') {
           // 窓口がほかの取り込み・初期化の最中（ロック）＝この取り込みは始まっていない。少し待って同じ取り込みをやり直せる
-          failLoading_(err, { title: 'ほかの取り込みが終わるのを待っています', prefix: "同期に失敗しました: ", retry: function () { doImport(fileId, dept, confirmOverwrite); } });
+          failLoading_(err, { title: 'ほかの取り込みが終わるのを待っています', prefix: "同期に失敗しました: ", retry: function () { doImport(fileId, dept, confirmOverwrite, replaceBook); } });
           return;
         }
         // 通信が切れた・返事が無い: 窓口では取り込みが進んでいたかもしれない（送り直すと2回取り込む）。やり直しの代わりに、表を読み直して確かめる
-        failLoading_(err, { title: '取り込みの返事を受け取れませんでした', textAfter: '窓口では取り込みが進んだかもしれません。表を読み直して確かめてください（同じ月を取り込み直すと、上書きの確認が出ます）。',
+        failLoading_(err, { title: '取り込みの返事を受け取れませんでした', textAfter: '窓口では取り込みが進んだかもしれません。表を読み直して確かめてください（同じ中身を取り込み直しても、発注書は増えません）。',
           retryLabel: '表を読み直す', prefix: "同期に失敗しました: ", retry: function () { if (currentStoreCode) { showDashboard(); loadDashboardData(); } else showPanel("loginPanel"); } });
       }
     }
@@ -3020,12 +3180,211 @@
         hideLoading();
         showToast("データベースの初期化が完了しました。発注書を再取り込みしてください。", "success");
         rawOrders = [];
+        booksList = []; pendingBook_ = '';
         resetSearchKeys_();
         buildGrid();
+        if (bookAdmin_) loadBookAdmin_();
         showDashboard();
       } catch (err) {
         // 全消しは何回送っても同じ（空にするだけ）。「もう一度」でも、前と同じ確認の窓を出してから送る
         failLoading_(err, { title: '初期化できたか分かりません', prefix: "初期化に失敗しました: ", retry: runClearDatabase });
+      }
+    }
+
+    // ===== 発注書（v2.19）: 同じ月に2つ以上あっても、名前で見分けて選ぶ（発注書の選び・左の画面の地図・管理者同期の一覧） =====
+    //   鍵＝窓口が返す book（その月の1つめは省く＝batchMonth が鍵）。窓口が前の版（books が無い）なら、月ごとに1つの発注書として扱う（前と同じ）
+    var BOOK_KEY_RE_ = /^\d{4}-\d{2}(#\d{1,4})?$/;
+    function bookOf_(o) { return o.book || o.batchMonth || ''; }
+    function bookYm_(m) { var p = String(m || '').split('-'); return p.length === 2 ? Number(p[0]) + '年' + Number(p[1]) + '月' : String(m || ''); }
+    /** 月を含む短い名前（例 12月・12月 催事）。名前が月で始まらなければ、月を前に付ける */
+    function bookShort_(b) { var mm = Number(String(b.month).slice(5, 7)) + '月', l = String(b.label || '').trim(); return l.indexOf(mm) === 0 ? l : (mm + (l ? ' ' + l : '')); }
+    /** 発注書の選び・Excel の名前（例 2026年12月 催事） */
+    function bookTitle_(b) { return String(b.month).slice(0, 4) + '年' + bookShort_(b); }
+    function booksFromRes_(res) {
+      var list = Array.isArray(res.books) ? res.books.filter(function (b) { return b && BOOK_KEY_RE_.test(String(b.key)) && /^\d{4}-\d{2}$/.test(String(b.month)); }) : null;
+      if (list && list.length) return list.map(function (b) { return { key: String(b.key), month: String(b.month), label: String(b.label || ''), rows: Number(b.rows) || 0 }; });
+      return (res.months || []).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); }).map(function (m) { return { key: m, month: m, label: '', rows: 0 }; });
+    }
+    function bookHas_(key) { return booksList.some(function (b) { return b.key === key; }); }
+    function bookByKey_(key) { for (var i = 0; i < booksList.length; i++) if (booksList[i].key === key) return booksList[i]; return null; }
+    function firstBookOfMonth_(m) { for (var i = 0; i < booksList.length; i++) if (booksList[i].month === m) return booksList[i].key; return ''; }
+    function currentBook_() { return bookByKey_((document.getElementById('monthFilter') || {}).value || ''); }
+    /** 地図・一覧から発注書を選ぶ（発注の表へ移って、その発注書を出す） */
+    function pickBook_(key) {
+      toggleSide_(false);
+      var f = document.getElementById('monthFilter');
+      if (!f || !bookHas_(key)) return;
+      if (!document.getElementById('dashboardPanel').classList.contains('active')) showPanel('dashboardPanel');
+      if (f.value !== key) { f.value = key; onMonthChange(); } else renderSide_();
+    }
+
+    // ----- 左の画面の地図（v2.19・ログインのあと）。いまの所に色の面と「いまここ」 -----
+    function activePanel_() { return (document.querySelector('.panel.active') || {}).id || ''; }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('side-open')) toggleSide_(false); });
+    function toggleSide_(force) {
+      var open = force === undefined ? !document.body.classList.contains('side-open') : !!force;
+      document.body.classList.toggle('side-open', open);
+      var t = document.getElementById('sideToggle'); if (t) t.setAttribute('aria-expanded', String(open));
+    }
+    function sideItem_(text, current, onClick, attrs) {
+      var b = el_('button', 'side-item', text); b.type = 'button';
+      if (attrs) Object.keys(attrs).forEach(function (k) { b.setAttribute(k, attrs[k]); });
+      if (current) { b.setAttribute('aria-current', 'page'); b.appendChild(el_('span', 'side-here', 'いまここ')); }
+      b.onclick = onClick;
+      return b;
+    }
+    function renderSide_() {
+      var side = document.getElementById('sideNav'), tree = document.getElementById('sideTree'), tg = document.getElementById('sideToggle');
+      if (!side || !tree) return;
+      var panel = activePanel_(), on = !!appSession && panel !== 'authPanel' && panel !== '';
+      side.hidden = !on; if (tg) tg.hidden = !on;
+      if (!on) { toggleSide_(false); return; }
+      tree.textContent = '';
+      var li = function (child) { var x = el_('li'); x.appendChild(child); tree.appendChild(x); return x; };
+      li(sideItem_('🏪 店を選ぶ', panel === 'loginPanel', function () { toggleSide_(false); if (panel !== 'loginPanel') logout(); }));
+      if (currentStoreCode) {
+        var dash = li(sideItem_('📋 発注の表' + (currentStoreName ? '（' + currentStoreName + '）' : ''), panel === 'dashboardPanel' && !booksList.length, function () { toggleSide_(false); showDashboard(); }));
+        if (booksList.length) {
+          var cur = (document.getElementById('monthFilter') || {}).value || '', ul = el_('ul', 'side-sub'), i = 0;
+          while (i < booksList.length) {
+            var m = booksList[i].month, same = booksList.filter(function (b) { return b.month === m; });
+            if (same.length === 1) {
+              var b1 = same[0], x1 = el_('li');
+              x1.appendChild(sideItem_(bookTitle_(b1), panel === 'dashboardPanel' && cur === b1.key, pickBook_.bind(null, b1.key), { 'data-book': b1.key }));
+              ul.appendChild(x1);
+            } else {
+              var xm = el_('li'); xm.appendChild(el_('div', 'side-month', bookYm_(m)));
+              var sub = el_('ul', 'side-sub');
+              same.forEach(function (b) { var x = el_('li'); x.appendChild(sideItem_(bookShort_(b), panel === 'dashboardPanel' && cur === b.key, pickBook_.bind(null, b.key), { 'data-book': b.key })); sub.appendChild(x); });
+              xm.appendChild(sub); ul.appendChild(xm);
+            }
+            i += same.length;
+          }
+          dash.appendChild(ul);
+        }
+      }
+      if (window.__isHQ) {
+        var adm = li(sideItem_('⚙ 管理者同期', panel === 'adminPanel', function () { toggleSide_(false); if (panel !== 'adminPanel') openAdminPanel(); }));
+        var aul = el_('ul', 'side-sub'), ax = el_('li');
+        ax.appendChild(sideItem_('発注書の一覧・記録', false, function () { toggleSide_(false); if (activePanel_() !== 'adminPanel') openAdminPanel(); var t = document.getElementById('bookAdmin'); if (t) t.scrollIntoView({ block: 'start' }); }));
+        aul.appendChild(ax); adm.appendChild(aul);
+      }
+      var g = el_('a', 'side-item', '📖 利用ガイド'); g.href = 'guide.html'; g.target = '_blank'; g.rel = 'noopener';
+      li(g);
+    }
+
+    // ----- 管理者同期の一覧と記録（v2.19）: 窓口の返事を字として入れる。名前を変える・消すは管理者だけに出す（本当の関所は窓口） -----
+    function bookDeptNow_() { return (document.getElementById('importDept') || {}).value || '惣菜'; }
+    async function loadBookAdmin_() {
+      var box = document.getElementById('bookAdmin'); if (!box || !bookAdmin_) return;   // 窓口が前の版（一覧を返さない）なら何もしない
+      var title = document.getElementById('bookAdminTitle');
+      box.setAttribute('aria-busy', 'true'); title.textContent = '発注書の一覧（' + bookDeptNow_() + '・読んでいます…）';
+      try { renderBookAdmin_(await callGAS('listBooks', { department: bookDeptNow_() })); }
+      catch (err) { renderBookAdmin_(bookAdmin_); showToast('発注書の一覧を読めませんでした: ' + (err && err.message || err), 'error'); }
+      finally { box.removeAttribute('aria-busy'); }
+    }
+    function renderBookAdmin_(v) {
+      var box = document.getElementById('bookAdmin'), tb = document.querySelector('#bookTable tbody'), log = document.getElementById('bookLog'), mode = document.getElementById('importMode');
+      if (!box || !tb || !log) return;
+      if (!v || !Array.isArray(v.books)) { box.hidden = true; return; }   // 窓口が前の版（一覧を返さない）
+      box.hidden = false;
+      bookAdmin_ = v;
+      document.getElementById('bookTable').classList.toggle('no-act', !v.admin);
+      document.getElementById('bookAdminTitle').textContent = '発注書の一覧（' + String(v.dept || '') + '）';
+      tb.textContent = '';
+      var keep = mode ? mode.value : '';
+      if (mode) { while (mode.options.length > 1) mode.remove(1); }
+      if (!v.books.length) { var er = el_('tr'), ed = el_('td', '', 'まだ発注書はありません'); ed.colSpan = 5; er.appendChild(ed); tb.appendChild(er); }
+      var last = '';
+      v.books.forEach(function (b) {
+        var bk = { key: String(b.key), month: String(b.month), label: String(b.label || '') };
+        if (bk.month !== last) { last = bk.month; var mr = el_('tr', 'book-month-row'), md = el_('td', '', bookYm_(bk.month)); md.colSpan = 5; mr.appendChild(md); tb.appendChild(mr); }
+        var tr = el_('tr'); tr.setAttribute('data-book', bk.key);
+        var tdN = el_('td', 'c-name'); tdN.appendChild(el_('strong', 'book-name', bookShort_(bk)));
+        tr.appendChild(tdN);
+        tr.appendChild(el_('td', 'c-src book-src', b.source || ''));
+        tr.appendChild(el_('td', 'c-rows', Number(b.rows) || 0));
+        var tdT = el_('td', 'c-at book-at', b.at ? String(b.at).slice(5, 16).replace('-', '/') : '');
+        if (b.by) tdT.appendChild(el_('span', 'book-who', b.by));
+        tr.appendChild(tdT);
+        var tdA = el_('td', 'c-act');
+        if (v.admin) {
+          var rn = el_('button', 'btn btn-secondary', '名前'); rn.type = 'button'; rn.title = '名前を変える'; rn.setAttribute('data-act', 'rename'); rn.onclick = function () { startRename_(tr, bk); };
+          var dl = el_('button', 'btn btn-secondary', '消す'); dl.type = 'button'; dl.title = '消す（記録の「元に戻す」で戻せます）'; dl.setAttribute('data-act', 'delete'); dl.onclick = function () { deleteBook_(dl, bk); };
+          tdA.appendChild(rn); tdA.appendChild(document.createTextNode(' ')); tdA.appendChild(dl);
+        }
+        tr.appendChild(tdA);
+        tb.appendChild(tr);
+        if (mode) { var o = el_('option', '', '入れ替える: ' + bookTitle_(bk)); o.value = bk.key; mode.appendChild(o); }
+      });
+      if (mode) mode.value = keep && Array.prototype.some.call(mode.options, function (o) { return o.value === keep; }) ? keep : '';
+      log.textContent = '';
+      if (!v.log || !v.log.length) log.appendChild(el_('li', '', 'まだ記録はありません'));
+      (v.log || []).forEach(function (e) {
+        var x = el_('li');
+        x.appendChild(el_('span', 'log-at', String(e.at || '').slice(5, 16).replace('-', '/')));
+        x.appendChild(el_('span', 'log-who', e.by || ''));
+        x.appendChild(el_('span', 'log-op', e.op || ''));
+        x.appendChild(el_('span', '', '「' + bookShort_({ month: String(e.key || '').slice(0, 7), label: e.label }) + '」' + (e.rows ? '（' + e.rows + ' 行）' : '')));
+        if (e.state === '戻した') x.appendChild(el_('span', 'log-done', '戻した'));
+        if (e.opId) {
+          var u = el_('button', 'btn btn-secondary', '元に戻す'); u.type = 'button'; u.setAttribute('data-undo', e.opId);
+          u.onclick = function () { undoBookOp(u, String(e.opId)); };
+          x.appendChild(u);
+        }
+        log.appendChild(x);
+      });
+    }
+    /** 名前を変える（管理者）: その行に欄を出す。Enter・欄から出る＝保存／Esc＝やめる（保存の釦は作らない） */
+    function startRename_(tr, bk) {
+      var td = tr.querySelector('.c-name'); if (!td || td.querySelector('input')) return;
+      var inp = el_('input', 'input-custom book-rename'); inp.type = 'text'; inp.maxLength = 20; inp.value = bookShort_(bk); inp.setAttribute('aria-label', '発注書の名前（20 字まで・Enter で保存）');
+      td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+      var done = false;
+      var finish = async function (save) {
+        if (done) return; done = true;
+        var label = inp.value.replace(/\s+/g, ' ').trim();
+        if (!save || !label || label === bookShort_(bk)) { renderBookAdmin_(bookAdmin_); return; }
+        inp.disabled = true; td.appendChild(el_('span', 'book-at', ' 保存しています…'));
+        try {
+          var res = await callGAS('renameBook', { department: bookDeptNow_(), book: bk.key, label: label });
+          renderBookAdmin_(res && res.admin ? res.admin : bookAdmin_);
+          if (!res || res.success === false) { showToast((res && res.reason) || '名前を変えられませんでした。', 'error'); return; }
+          booksStale_ = true;
+          showToast(res.already ? '同じ名前です。' : '名前を「' + label + '」にしました。', 'success');
+        } catch (err) { renderBookAdmin_(bookAdmin_); showToast('名前を変えられませんでした: ' + (err && err.message || err), 'error'); }
+      };
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } });
+      inp.addEventListener('blur', function () { finish(true); });
+    }
+    /** 消す（管理者）: 確かめの窓は出さない（控えへ移すだけ・その場の「元に戻す」と記録で戻せる） */
+    async function deleteBook_(btn, bk) {
+      btn.disabled = true; btn.textContent = '消しています…';
+      try {
+        var res = await callGAS('deleteBook', { department: bookDeptNow_(), book: bk.key });
+        renderBookAdmin_(res && res.admin ? res.admin : bookAdmin_);
+        if (!res || res.success === false) { showToast((res && res.reason) || '消せませんでした。', res && res.already ? 'warning' : 'error'); return; }
+        booksStale_ = true;
+        var dept = bookDeptNow_();
+        showToast('「' + bookTitle_(bk) + '」を消しました（' + res.rows + ' 行は控えへ）。', 'success', { label: '元に戻す', fn: function () { undoBookOp(null, String(res.opId), dept); } });
+      } catch (err) { renderBookAdmin_(bookAdmin_); showToast('消せたか分かりません。一覧を読み直して確かめてください: ' + (err && err.message || err), 'error'); }
+    }
+    /** 入れ替え・消すを元に戻す。何回押しても1回（2回目は窓口が「もう戻してあります」） */
+    async function undoBookOp(btn, opId, dept) {
+      dept = dept || bookDeptNow_();
+      if (btn) { btn.disabled = true; btn.textContent = '戻しています…'; } else showLoading('元に戻しています…');
+      try {
+        var res = await callGAS('undoBookOp', { department: dept, opId: opId });
+        if (!btn) hideLoading();
+        if (res && res.admin) renderBookAdmin_(res.admin);
+        if (!res || res.success === false) { showToast((res && res.reason) || '元に戻せませんでした。', res && res.already ? 'warning' : 'error'); return; }
+        var t = bookTitle_({ month: String(res.book).slice(0, 7), label: res.label });
+        showToast('「' + t + '」を元に戻しました（' + res.op + 'の前へ）。', 'success');
+        if (activePanel_() === 'dashboardPanel' && currentStoreCode) { pendingBook_ = res.book; booksStale_ = false; loadDashboardData(); }
+        else booksStale_ = true;
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = '元に戻す'; showToast('元に戻せたか分かりません（もう一度押しても、2回は戻しません）: ' + (err && err.message || err), 'error'); return; }
+        failLoading_(err, { title: '元に戻せたか分かりません', prefix: '元に戻せませんでした: ', retry: function () { undoBookOp(null, opId, dept); } });
       }
     }
 
@@ -3278,7 +3637,9 @@
     // ハチの見本（bee-demo.js）が呼ぶ本物の関数（幕・カード・空。データ・札・窓口には触らない）
     window.TENCHA_BEE = { showLoading: showLoading, hideLoading: hideLoading, showRetry: showRetry, fillGridEmpty: fillGridEmpty_, NET_MSG: NET_MSG, closeAcctMenu: closeAcctMenu_ };
 
-    function showToast(message, type) {
+    // 知らせ。act（{ label, fn }）を渡すと、その場で戻せる釦を添えて長めに出す（v2.19: 入れ替え・消すの「元に戻す」）
+    var toastTimer_ = null;
+    function showToast(message, type, act) {
       var toast = document.getElementById("toast");
       toast.className = "toast show";
       
@@ -3287,10 +3648,16 @@
       else if (type === "warning") toast.classList.add("toast-warning");
       
       toast.textContent = message;
+      if (act && act.label && typeof act.fn === 'function') {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = act.label;
+        b.onclick = function () { clearTimeout(toastTimer_); toast.className = 'toast'; act.fn(); };
+        toast.appendChild(b);
+      }
       
-      setTimeout(function() {
+      clearTimeout(toastTimer_);   // 前の知らせの時計で、いまの知らせを早く消さない
+      toastTimer_ = setTimeout(function() {
         toast.className = "toast";
-      }, 4000);
+      }, act ? 12000 : 4000);
     }
 
     function formatDateString(dateStr) {
