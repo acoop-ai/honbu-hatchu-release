@@ -1,18 +1,18 @@
 'use strict';
 // テンチャク【惣菜】利用ガイド（v2.12）。言葉（本文）はログインの後に窓口（getGuide）から受け取る＝公開の画面に本文を置かない。
 //   窓口は、ログインした人の役割（店舗の方／本部の方／管理者）に合う節だけを返す（ほかの役割の節の言葉は届かない）。
-//   節 = { id, title, fig: 図の名前, steps: [{ h: 見出し, t: 補い }]（図の番号の丸 ①②… の説明・順番が番号）, items: [短い文], table: { head, rows }, forWho }
-//   図の名前は、下の FIGS（流れの図）と guide-img/figs.js（作り物のデータの写真と丸の位置・tests/guide_shots.js が作る）にある物だけを出す。
+//   節 = { id, title, fig: 図の名前, figDef: 図の中身, steps: [{ h: 見出し, t: 補い }]（図の番号の丸 ①②… の説明・順番が番号）, items: [短い文], table: { head, rows }, forWho }
+//   図は、窓口が figDef を付けた節だけに出す（流れの図の部品・写真の大きさと丸の位置。写真の中身は getGuideImages）。
 //   窓口の文字は全部 textContent（HTML として入れない）。見出しの番号はここで振る（節を減らしても番号がずれない）。
 //   型: 左に目次・右に本文・双方向に連動。移るときは滑らせて、着いた所を光らせる。
 //   v2.13: 「ひとつ前に戻る」「TOPに戻る」は上の帯の中（目次・本文を送っても同じ所で押せる＝原則0）。待つ間は本文の場所の真ん中にハチ（ミツバチの部品）・
 //          30 秒・通信の失敗は困り顔のハチと「もう一度読み込む」。いちばん下に節「待つ間のハチの絵」と、生成AIの明示の1行。
 //   v2.17: 節「待つ間のハチの絵」の字も窓口の節（id 'bee'）から受け取る（公開の画面に字を置かない）。画面に残すのは場面の絵（BEE_PICS）と選ぶ釦の部品だけ。
+//   v2.18: 図の中身（節の figDef）と写真も窓口から受け取る（公開の画面に guide-img・figs.js を置かない）。写真は近づいた節の分だけ getGuideImages で頼む。
 (function () {
   // 窓口のアドレス（index.html の CONFIG.GAS_URL と同じ・tests/guide_test.js が同じかを確かめる）とログインの札の置き場（index.html と同じ）
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbwhb1kd2Zp12nSdBiNo3Ac87TBLd8pjw2gYX6OVQEANfJcyzdIsmNIADWbjgE_xtn4/exec';
   var SESSION_STORE_KEY = 'honbu_hatchu_session_v1';
-  var SHOTS = window.GUIDE_SHOTS || {};
   var own = function (o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); };
   var el = function (t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x !== undefined && x !== null) n.textContent = String(x); return n; };
   var status = document.getElementById('guide-status');
@@ -21,14 +21,18 @@
   var narrow = window.matchMedia('(max-width: 760px)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // ------------------------------------------------------------ 流れの図（写真でない図）。部品の見本の字は画面と同じ
-  var FIGS = {
-    'flow-excel': { ui: [['btn', '📊 Excel保存', true], ['file', '店舗別発注確認書_見本店A.xlsx'], ['paper', '']] },
-    'flow-import': { ui: [['file', '2026.10月本部発注書.xlsx'], ['sheet', '2026.10月本部発注書'], ['btn', '⚙ 管理者同期'], ['btn', '発注データを同期', true], ['cells', '']] }
-  };
-  function figOf(name) {
-    if (own(FIGS, name)) return Object.assign({ kind: 'flow' }, FIGS[name]);
-    if (own(SHOTS, name) && /^guide-img\/[a-z0-9-]+\.png(\?v=[0-9a-f]+)?$/.test(String(SHOTS[name].src))) return Object.assign({ kind: 'shot' }, SHOTS[name]);
+  // ------------------------------------------------------------ 図の中身（v2.18 から窓口の節の figDef）。流れの図＝部品の見本の字（画面と同じ）・写真＝大きさ・丸の位置・説明の字・印
+  //   形の違う物は図なし（言葉だけ出す）。字は全部 textContent
+  var NAME_RE = /^[a-z0-9-]{1,40}$/;
+  var size = function (n) { return typeof n === 'number' && n % 1 === 0 && n > 0 && n <= 4000; };
+  var pct = function (x) { return typeof x === 'number' && x >= 0 && x <= 100; };
+  function figOf(name, d) {
+    if (typeof name !== 'string' || !NAME_RE.test(name) || !d || typeof d !== 'object') return null;
+    if (d.kind === 'flow' && Array.isArray(d.ui)) return { kind: 'flow', ui: d.ui.map(function (u) { return Array.isArray(u) && typeof u[0] === 'string' ? [u[0], typeof u[1] === 'string' ? u[1] : '', u[2] === true] : null; }) };
+    if (d.kind === 'shot' && size(d.w) && size(d.h) && /^[0-9a-f]{8}$/.test(String(d.v))) {
+      var marks = Array.isArray(d.marks) ? d.marks.filter(function (m) { return Array.isArray(m) && m.length === 6 && m.every(pct); }) : [];
+      return { kind: 'shot', name: name, w: d.w, h: d.h, alt: typeof d.alt === 'string' ? d.alt : '', marks: marks, v: String(d.v) };
+    }
     return null;
   }
   function ui(kind, text, primary) {
@@ -54,18 +58,14 @@
     return box;
   }
   // 写真＋番号の丸（丸の位置は％なので、どの大きさでもずれない）。丸か手順にさわると、同じ番号の枠が光る
+  //   v2.18: 写真は窓口から後で届く。枠の大きさ（w・h の比）を先に決めた仮の枠を置き、届いたら同じ大きさの写真に替える（下の字がずれない）
   function shotFig(f) {
     var fig = el('figure', 'gshot'); fig.style.setProperty('--gw', f.w + 'px');
     var sc = el('div', 'gshot-scroll');
-    var frame = el('div', 'gshot-frame');
-    var img = el('img'); img.alt = String(f.alt || ''); img.width = f.w; img.height = f.h; img.loading = 'lazy'; img.decoding = 'async'; img.src = f.src;
-    frame.append(img);
-    (f.marks || []).forEach(function (m, i) {
-      var n = String(i + 1);
-      var b = el('span', 'gbox'); b.dataset.n = n; b.style.left = m[2] + '%'; b.style.top = m[3] + '%'; b.style.width = m[4] + '%'; b.style.height = m[5] + '%';
-      var c = num(n); c.classList.add('gmark'); c.dataset.n = n; c.style.left = m[0] + '%'; c.style.top = m[1] + '%';
-      frame.append(b, c);
-    });
+    var frame = el('div', 'gshot-frame is-wait');
+    var ph = el('div', 'gshot-ph'); ph.style.aspectRatio = f.w + ' / ' + f.h; ph.setAttribute('role', 'img'); ph.setAttribute('aria-label', f.alt); ph.setAttribute('aria-busy', 'true');
+    frame.append(ph);
+    holdShot(f, frame, ph);   // 番号の丸と枠は、写真が出たときに置く（待つ間・読めないときは出さない）
     sc.append(frame); fig.append(sc);
     var cap = el('figcaption', 'gcap'); cap.append(el('span', '', '見本の写真（作り物のデータ）'));
     if (f.w > 640) {
@@ -78,6 +78,163 @@
     }
     fig.append(cap);
     return fig;
+  }
+  // ------------------------------------------------------------ 写真（v2.18: ログインの後に窓口から受け取る・公開の画面に写真を置かない）
+  //   近づいた節（上下 600px）の写真だけを、8 枚ずつ・同時に 2 本まで頼む。待つ間は枠の中にハチ（0.3 秒を超えたら部品が出す）・読めなければ枠の中に困り顔と「もう一度」。
+  //   2 回目からは、この端末の覚え（Cache Storage・ログインの札の印つき）から出す＝窓口を呼ばない。ほかの札で覚えた物は使わずに消す。
+  //   ログアウト・札の期限切れ・取り消しで覚えを消す（index.html も同じ名前を消す）。覚えが使えない端末は、ページを開いている間だけ覚える
+  var IMG_CACHE = 'tenchaku-guide-img-v1';   // index.html の GUIDE_IMG_CACHE と同じ名前
+  var IMG_BATCH = 8, IMG_LANES = 2, IMG_NEAR = '600px 0px', IMG_GIVEUP = 30000;
+  var B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+  var shots = {};     // 名前 → { f: 図の中身, state: ''｜'look'（覚えを見ている）｜'net'（窓口に頼んだ）｜'done'｜'err', url, frames: [{ frame, ph, host, wait, near, painted }] }
+  var memo = {};      // ページを開いている間の覚え（名前?v=印 → data: の URL）
+  var secShot = typeof WeakMap === 'function' ? new WeakMap() : null;   // 節 → 写真の名前（見張る物）
+  var queue = [], lanes = 0, sessTok = '', tagP = null, io = null, known = {};   // known＝いま受け取ったガイドの写真（名前 → 印）
+  var imgStore = (function () { try { return window.isSecureContext && window.caches && typeof window.caches.open === 'function' ? window.caches : null; } catch (_) { return null; } })();
+  var imgKey = function (n, v) { return new URL('__guide-img/' + n + '?v=' + v, location.href).href; };
+  function tagOf() {   // ログインの札の印（SHA-256 の頭 16 字）。札そのものは覚えに書かない
+    if (!tagP) tagP = Promise.resolve().then(function () {
+      if (!sessTok || !(window.crypto && crypto.subtle)) return '';
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessTok)).then(function (d) { return Array.prototype.map.call(new Uint8Array(d).slice(0, 8), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); });
+    }).catch(function () { return ''; });
+    return tagP;
+  }
+  // 上の写真をガイドの返事に入れてもらうか（imgFirst）: この端末の覚えに、いまの札で写真を入れた印（札の期限の時刻＝札そのものではない）が無いときだけ頼む
+  var IMG_FIRST = 2, IMG_MARK = 'tenchaku_gimg_e';   // index.html の dropGuideImages_ も同じ印を消す
+  var sessE = function () { try { var o = JSON.parse(localStorage.getItem(SESSION_STORE_KEY) || 'null'); return o && o.e ? String(o.e) : ''; } catch (_) { return ''; } };
+  var marked = function () { try { return !!imgStore && !!sessE() && localStorage.getItem(IMG_MARK) === sessE(); } catch (_) { return false; } };
+  var pendingFirst = [];   // ガイドの返事に入っていた上の写真（描いた後で覚えに入れる）
+  function dropImgCache() { memo = {}; try { localStorage.removeItem(IMG_MARK); } catch (_) { /* 読めない端末 */ } if (imgStore) imgStore.delete(IMG_CACHE).catch(function () { /* 次に開いたとき */ }); }
+  function readStore(n, v) {
+    var k = n + '?v=' + v; if (own(memo, k)) return Promise.resolve(memo[k]);
+    if (!imgStore) return Promise.resolve('');
+    var c = null;
+    return tagOf().then(function (tag) {
+      if (!tag) return '';
+      return imgStore.open(IMG_CACHE).then(function (cc) { c = cc; return c.match(imgKey(n, v)); }).then(function (r) {
+        if (!r) return '';
+        return (r.headers.get('X-Guide-Tag') === tag ? r.text() : Promise.resolve('')).then(function (b) {
+          if (!B64_RE.test(b)) { return c.delete(imgKey(n, v)).then(function () { return ''; }); }   // ほかの札で覚えた物・壊れた物は使わずに消す
+          memo[k] = 'data:image/png;base64,' + b; return memo[k];
+        });
+      });
+    }).catch(function () { return ''; });
+  }
+  function writeStore(n, v, b) {
+    memo[n + '?v=' + v] = 'data:image/png;base64,' + b;
+    if (!imgStore) return;
+    swept.then(tagOf).then(function (tag) {   // 掃除（sweepStore）が済んでから書く＝掃除が、いま書いた写真を古い物と取り違えて消さない
+      if (!tag) return null;
+      var e = sessE();
+      return imgStore.open(IMG_CACHE).then(function (c) { return c.put(imgKey(n, v), new Response(b, { headers: { 'Content-Type': 'text/plain', 'X-Guide-Tag': tag } })); })
+        .then(function () { try { if (e && e === sessE()) localStorage.setItem(IMG_MARK, e); } catch (_) { /* 印が無くても見られる */ } });
+    }).catch(function () { /* 覚えなくても見られる */ });
+  }
+  var swept = Promise.resolve();
+  function sweepStore() {   // 本文を出した後に、ほかの札・古い印・もう無い写真の覚えを消す（済むまで覚えに書かない＝writeStore が待つ）
+    if (!imgStore) return Promise.resolve();
+    var tag = '', c = null;
+    return tagOf().then(function (t) { tag = t; return imgStore.open(IMG_CACHE); }).then(function (cc) { c = cc; return c.keys(); }).then(function (reqs) {
+      return Promise.all(reqs.map(function (req) {
+        var u = new URL(req.url), n = u.pathname.split('/').pop();
+        return c.match(req).then(function (r) {
+          if (!tag || !own(known, n) || known[n] !== u.searchParams.get('v') || !r || r.headers.get('X-Guide-Tag') !== tag) return c.delete(req);
+          return null;
+        });
+      }));
+    }).catch(function () { /* 次に開いたとき */ });
+  }
+  function holdShot(f, frame, ph) {
+    var s = own(shots, f.name) ? shots[f.name] : null;
+    if (!s || s.f.v !== f.v) { s = { f: f, state: '', url: '', frames: [] }; shots[f.name] = s; }
+    var host = el('div', 'gwait'); ph.append(host);
+    s.frames.push({ frame: frame, ph: ph, host: host, wait: null, near: false, painted: false });
+    if (s.state === 'err') s.state = '';   // 前に読めなかった写真は、近づいたらもう一度頼む
+  }
+  // 近づいた節: 届いている写真は出す（遠い節の写真は描かない＝開く・送るを重くしない）・待っている写真は枠の中にハチ・まだの写真は頼む
+  function nearShots(names) {
+    var want = [];
+    names.forEach(function (n) {
+      var s = own(shots, n) ? shots[n] : null; if (!s) return;
+      s.frames.forEach(function (fr) { fr.near = true; });
+      if (s.state === 'done') s.frames.forEach(function (fr) { paintShot(s, fr); });
+      else if (s.state === 'net') s.frames.forEach(waitShot);
+      else if (!s.state) want.push(n);
+    });
+    if (want.length) wantShots(want);
+  }
+  function paintShot(s, fr) {
+    if (!fr.near || fr.painted) return;
+    fr.painted = true; if (fr.wait) { fr.wait.end(); fr.wait = null; }
+    var img = el('img'); img.alt = s.f.alt; img.width = s.f.w; img.height = s.f.h; img.decoding = 'async'; img.src = s.url;
+    fr.ph.replaceWith(img); fr.frame.classList.remove('is-wait', 'is-err');
+    s.f.marks.forEach(function (m, i) {
+      var n = String(i + 1);
+      var b = el('span', 'gbox'); b.dataset.n = n; b.style.left = m[2] + '%'; b.style.top = m[3] + '%'; b.style.width = m[4] + '%'; b.style.height = m[5] + '%';
+      var c = num(n); c.classList.add('gmark'); c.dataset.n = n; c.style.left = m[0] + '%'; c.style.top = m[1] + '%';
+      fr.frame.append(b, c);
+    });
+  }
+  function waitShot(fr) { if (fr.near && !fr.wait && MB) fr.wait = MB.wait(fr.host, { text: '写真を読み込んでいます…', place: 'inline' }); }
+  function failShot(s, msg, retry) {
+    s.state = 'err';
+    s.frames.forEach(function (fr) {
+      if (fr.wait) { fr.wait.end(); fr.wait = null; }
+      fr.host.replaceChildren(); fr.ph.style.aspectRatio = ''; fr.frame.classList.add('is-err'); fr.ph.removeAttribute('aria-busy');
+      var again = function () {
+        s.frames.forEach(function (x) { x.host.replaceChildren(); x.ph.style.aspectRatio = s.f.w + ' / ' + s.f.h; x.frame.classList.remove('is-err'); x.ph.setAttribute('aria-busy', 'true'); });
+        s.state = ''; wantShots([s.f.name]);
+      };
+      if (MB) MB.error(fr.host, { title: '写真を読み込めませんでした', text: msg, retryLabel: 'もう一度', onRetry: retry ? again : undefined, size: 's48', place: 'inline' });
+      else fr.host.append(el('p', 'gs-text', msg));
+    });
+  }
+  function doneShot(s, url) { s.state = 'done'; s.url = url; s.frames.forEach(function (fr) { paintShot(s, fr); }); }
+  // 頼む: まず覚えを見て、無い物だけを窓口へ（1 回の見張りで近づいた分を 1 本にまとめる）
+  function wantShots(names) {
+    var list = names.map(function (n) { return own(shots, n) ? shots[n] : null; }).filter(function (s) { return s && !s.state; });
+    if (!list.length) return;
+    list.forEach(function (s) { s.state = 'look'; });
+    Promise.all(list.map(function (s) { return readStore(s.f.name, s.f.v); })).then(function (urls) {
+      list.forEach(function (s, i) { if (s.state !== 'look') return; if (urls[i]) doneShot(s, urls[i]); else { s.state = 'net'; queue.push(s.f.name); s.frames.forEach(waitShot); } });
+      pumpShots();
+    });
+  }
+  function pumpShots() {
+    while (lanes < IMG_LANES && queue.length) { lanes++; fetchShots(queue.splice(0, IMG_BATCH)).then(function () { lanes--; pumpShots(); }); }
+  }
+  function fetchShots(names) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, gaveUp = false, sent = sessTok;
+    var timer = ctl ? setTimeout(function () { gaveUp = true; ctl.abort(); }, IMG_GIVEUP) : 0;
+    var fail = function (msg, retry) { names.forEach(function (n) { failShot(shots[n], msg, retry); }); };
+    return fetch(GAS_URL, { method: 'POST', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'getGuideImages', session: sent, names: names }), signal: ctl ? ctl.signal : undefined })
+      .then(function (res) { if (!res.ok) throw new Error(res.status >= 500 || res.status === 429 ? NET.busy : NET.offline); return res.json(); })
+      .then(function (out) {
+        clearTimeout(timer);
+        if (!out || out.ok !== true) {
+          var code = out && out.code;
+          if (code === 'SESSION') { dropSession(sent); dropImgCache(); }   // 札の期限切れ・取り消し＝覚えも消す
+          fail(String((out && out.error) || '写真を読めませんでした。'), code !== 'SESSION' && code !== 'DENIED');
+          return;
+        }
+        var d = out.result || {}, imgs = d.images && typeof d.images === 'object' ? d.images : {}, vs = d.v && typeof d.v === 'object' ? d.v : {};
+        names.forEach(function (n) {
+          var s = shots[n], b = own(imgs, n) ? imgs[n] : '';
+          if (typeof b !== 'string' || b.length > 200000 || !B64_RE.test(b) || !own(vs, n) || vs[n] !== s.f.v) { failShot(s, '写真を読めませんでした。もう一度お試しください。', true); return; }
+          writeStore(n, s.f.v, b); doneShot(s, memo[n + '?v=' + s.f.v]);
+        });
+      })
+      .catch(function (e) { clearTimeout(timer); fail(gaveUp ? NET.timeout : (e && e.message === NET.busy ? NET.busy : NET.offline), true); });
+  }
+  // 見張る: 写真のある節が近づいたら頼む（節の箱を見張る＝画面の外の節の中身は描いていないため）
+  function watchShots() {
+    var secs = Array.prototype.slice.call(document.querySelectorAll('.guide-section')).filter(function (s) { return secShot && secShot.has(s); });
+    if (typeof IntersectionObserver !== 'function') { nearShots(secs.map(function (s) { return secShot.get(s); })); return; }
+    io = new IntersectionObserver(function (entries) {
+      var near = entries.filter(function (e) { return e.isIntersecting; }).map(function (e) { io.unobserve(e.target); return secShot.get(e.target); });
+      if (near.length) nearShots(near);
+    }, { root: scroller, rootMargin: IMG_NEAR });
+    secs.forEach(function (s) { io.observe(s); });
   }
   function stepList(steps) {
     var ol = el('ol', 'gsteps');
@@ -191,8 +348,8 @@
     glideTo(0, function () { flash(document.querySelector('.guide-section')); spy(); });
     say('↑ はじめへ');
   });
-  // 印刷のときは、まだ読んでいない写真も読む
-  window.addEventListener('beforeprint', function () { document.querySelectorAll('.gshot img').forEach(function (i) { i.loading = 'eager'; }); });
+  // 印刷のときは、まだ頼んでいない写真も頼む（届く前に印刷が始まったら、その写真は枠だけ）
+  window.addEventListener('beforeprint', function () { nearShots(Object.keys(shots)); });
   narrow.addEventListener('change', setTableTop);
   window.addEventListener('resize', setTableTop);
 
@@ -250,9 +407,9 @@
       var sec = el('section', 'guide-section'); sec.id = 'g-' + id;
       var h2 = el('h2', '', s.title); h2.dataset.n = String(n); if (forWho) h2.append(el('span', 'gfor-tag', forWho));
       sec.append(h2);
-      var steps = stepsOf(s.steps), fig = figOf(s.fig);
+      var steps = stepsOf(s.steps), fig = figOf(s.fig, s.figDef);
       if (fig && fig.kind === 'flow') sec.append(flowFig(fig, steps));
-      else if (fig && fig.kind === 'shot') { var pair = el('div', 'gpair' + (fig.w <= 640 || (fig.w <= 1000 && fig.w / fig.h < 1.6) ? ' is-side' : '')); pair.append(shotFig(fig)); if (steps.length) pair.append(stepList(steps)); sec.append(pair); linkHot(sec); }
+      else if (fig && fig.kind === 'shot') { var pair = el('div', 'gpair' + (fig.w <= 640 || (fig.w <= 1000 && fig.w / fig.h < 1.6) ? ' is-side' : '')); pair.append(shotFig(fig)); if (steps.length) pair.append(stepList(steps)); sec.append(pair); linkHot(sec); known[fig.name] = fig.v; if (secShot) secShot.set(sec, fig.name); }
       else if (steps.length) sec.append(stepList(steps));
       var items = textList(s.items);
       if (items.length) { var ul = el('ul', 'gnotes'); items.forEach(function (t) { ul.append(el('li', '', t)); }); sec.append(ul); }
@@ -269,6 +426,9 @@
     });
     status.hidden = true; document.getElementById('guide-root').hidden = false;
     setTableTop(); spy();
+    swept = sweepStore();   // ほかの札や古い印の覚えを消す（v2.18）
+    pendingFirst.forEach(function (x) { writeStore(x[0], x[1], x[2]); }); pendingFirst = [];   // 返事に入っていた上の写真（描く前に覚えに入れる＝窓口へ頼まない）
+    watchShots();   // 写真は近づいた節の分だけ頼む
     // 画面から戻ってきた（guide.html#g-bee など）: その節へ滑らせて着く（ひとつ前に戻るの履歴は積まない）
     var hid = String(location.hash || '').replace(/^#g-/, '');
     if (hid && own(labels, hid)) {
@@ -309,25 +469,33 @@
   }
   var NET = { timeout: '30 秒たっても返事がありませんでした。通信を確かめて、もう一度お試しください。', offline: '通信できませんでした。電波やネットワークを確かめて、もう一度お試しください。', busy: '窓口が混み合っています。少し待ってから、もう一度お試しください。' };
   function start() {
-    var s = session(); if (!s) { askLogin('ログインすると、利用ガイドを表示します。'); return; }
+    var s = session(); if (!s) { dropImgCache(); askLogin('ログインすると、利用ガイドを表示します。'); return; }
+    if (s !== sessTok) { sessTok = s; tagP = null; }
     showWait();
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
     var gaveUp = false;
     var stop = setTimeout(function () { gaveUp = true; if (ctl) ctl.abort(); }, 30000);
     var net = function (kind) { var e = new Error(NET[kind]); e.net = kind; return e; };
-    fetch(GAS_URL, { method: 'POST', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'getGuide', session: s }), signal: ctl ? ctl.signal : undefined })
+    fetch(GAS_URL, { method: 'POST', cache: 'no-store', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(marked() ? { action: 'getGuide', session: s } : { action: 'getGuide', session: s, imgFirst: IMG_FIRST }), signal: ctl ? ctl.signal : undefined })
       .catch(function () { throw net(gaveUp ? 'timeout' : 'offline'); })
       .then(function (res) { if (!res.ok) throw net(res.status >= 500 || res.status === 429 ? 'busy' : 'offline'); return res.json().catch(function () { throw net(gaveUp ? 'timeout' : 'busy'); }); })
       .then(function (out) {
         clearTimeout(stop);
         if (out && (out.code === 'BUSY' || out.error === 'BUSY')) { showRetry('利用ガイドを開けませんでした', NET.busy); return; }
-        if (!out || out.error) { if (out && out.code === 'SESSION') { dropSession(s); askLogin(String(out.error)); } else say_('利用ガイドを読めませんでした。開き直してください。' + (out && out.error ? '（' + out.error + '）' : '')); return; }
+        if (!out || out.error) { if (out && out.code === 'SESSION') { dropSession(s); dropImgCache(); askLogin(String(out.error)); } else say_('利用ガイドを読めませんでした。開き直してください。' + (out && out.error ? '（' + out.error + '）' : '')); return; }
         var g = out.result || {};
         // 窓口が v2.11 以前（本文を html で返す）: 画面だけ先に公開した形。画面と同じ言い方で止める
         if (!Array.isArray(g.sections) && typeof g.html === 'string') { say_('ログインの窓口（GAS）が、まだ新しい版になっていません（E-GAS-OLD）。管理担当へ連絡してください。'); return; }
         if (!Array.isArray(g.sections) || !g.sections.length) { say_('利用ガイドを読めませんでした。開き直してください。'); return; }
         endWait();
         status.classList.remove('is-loading', 'is-wait');
+        // 上の写真（頼んだときだけ入っている）: 節の図の中身の印と合い、base64 の形の物だけ使う
+        var imgs = g.images && typeof g.images === 'object' ? g.images : {}, iv = g.imgV && typeof g.imgV === 'object' ? g.imgV : {};
+        pendingFirst = [];
+        g.sections.forEach(function (sec) {
+          var n = sec && sec.fig, d = sec && sec.figDef;
+          if (typeof n === 'string' && d && d.kind === 'shot' && own(imgs, n) && own(iv, n) && iv[n] === d.v && typeof imgs[n] === 'string' && imgs[n].length <= 200000 && B64_RE.test(imgs[n]) && !pendingFirst.some(function (x) { return x[0] === n; })) pendingFirst.push([n, String(d.v), imgs[n]]);
+        });
         render(g);
       })
       .catch(function (e) {
@@ -338,7 +506,7 @@
   }
 
   // ------------------------------------------------------------ 新しい版の自動の読み直し（v2.13・画面と同じ ver.js と比べる）。開いた直後でまだ何も押していない → 1回だけ読み直す／途中 → 知らせだけ
-  var GUIDE_VER = '2.17', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
+  var GUIDE_VER = '2.18', VER_KEY = 'tenchaku_ver_reloaded_guide', touched = false, openedAt = Date.now();
   ['pointerdown', 'keydown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { touched = true; }, { capture: true, passive: true }); });
   window.__tenchaVer = function (v) {
     v = String(v || ''); if (!/^[0-9]+(\.[0-9]+){1,3}$/.test(v)) return;
