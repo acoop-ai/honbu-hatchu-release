@@ -16,12 +16,12 @@
   <!-- Google Identity Services (GitHub Pages 版 4ドメイン認証) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
-  <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
-  <script src="mitsubachi.js?v=0.4.1" defer></script>
-  <script src="bee-demo.js?v=2.19" defer></script>
+  <link rel="stylesheet" href="mitsubachi.css?v=0.5.1">
+  <script src="mitsubachi.js?v=0.5.1" defer></script>
+  <script src="bee-demo.js?v=2.20" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.19" defer></script>
-  <script src="search-words.js?v=2.19" defer></script>
+  <script src="search-norm.js?v=2.20" defer></script>
+  <script src="search-words.js?v=2.20" defer></script>
 
   <style>
     /* =========================================================================
@@ -986,7 +986,7 @@
         <!-- 電話の幅だけ: 左の画面の地図を開け閉めする（v2.19） -->
         <button type="button" class="btn btn-secondary side-toggle" id="sideToggle" aria-controls="sideNav" aria-expanded="false" onclick="toggleSide_()" hidden>☰ 地図</button>
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.19（窓口の版はログインのあとに出ます）">v2.19</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.20（窓口の版はログインのあとに出ます）">v2.20</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1288,7 +1288,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.19'
+      APP_VERSION: '2.20'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
