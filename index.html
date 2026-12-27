@@ -18,10 +18,10 @@
   <!-- 待つ間・つながらないとき・空のときのハチ（v2.13）。共通の部品 _共通\ミツバチ の写し（make_copies.py が書く・手で直さない）。同じ所の物だけを読む（外から読む物は足さない） -->
   <link rel="stylesheet" href="mitsubachi.css?v=0.5.1">
   <script src="mitsubachi.js?v=0.5.1" defer></script>
-  <script src="bee-demo.js?v=2.20" defer></script>
+  <script src="bee-demo.js?v=2.21" defer></script>
   <!-- 商品検索の書き方のゆれ（v2.14）。共通の部品 _共通\探す欄 の写し（make_copies.py が書く・手で直さない）。字の直し方と、惣菜の漢字の読みの表だけ（商品名・店・取引先・データは入れない）。同じ所の物だけを読む -->
-  <script src="search-norm.js?v=2.20" defer></script>
-  <script src="search-words.js?v=2.20" defer></script>
+  <script src="search-norm.js?v=2.21" defer></script>
+  <script src="search-words.js?v=2.21" defer></script>
 
   <style>
     /* =========================================================================
@@ -905,6 +905,8 @@
       pointer-events: auto;
     }
     .toast .toast-act { margin-left: 12px; background: #ffffff; color: #0f172a; border: 2px solid #0f172a; border-radius: 6px; padding: 3px 10px; font: inherit; font-weight: 800; cursor: pointer; }
+    /* 待ちの幕が出ている間は、知らせの釦（元に戻す）を隠す（幕より上にあるので、待っている途中に重ねて押せてしまう・v2.21） */
+    .loading-overlay[style*="flex"] ~ .toast .toast-act { visibility: hidden; }
 
     .toast-success {
       background: var(--accent-emerald);
@@ -986,7 +988,7 @@
         <!-- 電話の幅だけ: 左の画面の地図を開け閉めする（v2.19） -->
         <button type="button" class="btn btn-secondary side-toggle" id="sideToggle" aria-controls="sideNav" aria-expanded="false" onclick="toggleSide_()" hidden>☰ 地図</button>
         <div class="brand-logo">テンチャク【惣菜】</div>
-        <div class="system-badge" id="versionBadge" title="画面 v2.20（窓口の版はログインのあとに出ます）">v2.20</div>
+        <div class="system-badge" id="versionBadge" title="画面 v2.21（窓口の版はログインのあとに出ます）">v2.21</div>
       </div>
       <!-- ひとつ前に戻る・TOP（v2.13）: 上の帯と一緒にいつも同じ所（原則0）。ひとつ前＝管理者同期 → 発注の表 → 店の選択 -->
       <nav class="nav-fixed" aria-label="戻る">
@@ -1288,7 +1290,7 @@
       // acoop-ai.github.io はスマレコと同一オリジンのため、実績のある同じ Client ID を共用する
       GOOGLE_CLIENT_ID: '1072945615483-74jadmaet56chvhkfh2cpt4ae9dvh140.apps.googleusercontent.com',
       ALLOWED_DOMAINS: ['jaz-acoop.co.jp', 'jaz-acoop1.jp', 'jaz-acoop2.jp', 'jaz-acoop3.jp'],
-      APP_VERSION: '2.20'
+      APP_VERSION: '2.21'
     };
 
     // ===== ログインの札（v2.11: アプリの7日の札・スマレコ／テンチャク【畜産】と同じ型） =====
@@ -1748,13 +1750,15 @@
       if (!el || !el.open || devInfoLoaded_) return;
       devInfoLoaded_ = true;
       var c = document.getElementById('debugContent');
-      if (c) c.textContent = '診断情報を取得中…';
+      showLoading('診断情報を読み込んでいます…');
       try {
         var debug = await callGAS('getDebugInfo');
-        if (c) c.textContent = JSON.stringify(debug, null, 2);
+        hideLoading();
+        c.textContent = JSON.stringify(debug, null, 2);
       } catch (e) {
         devInfoLoaded_ = false;
-        if (c) c.textContent = e && e.sessionExpired ? '' : '取得に失敗しました: ' + (e && e.message ? e.message : e);
+        c.textContent = '';
+        failLoading_(e, { title: '診断情報を読めませんでした', prefix: '診断情報を読めませんでした: ', retry: function () { onDevPanelToggle_(el); }, close: function () { el.open = false; } });
       }
     }
 
@@ -3113,7 +3117,7 @@
           showToast("同じ中身の発注書があります（「" + bkT + "」）。新しくは作らず、その発注書を開きます。", "warning");
         } else if (res.mode === 'replace') {
           showToast("「" + bkT + "」を新しい中身に入れ替えました（" + res.recordCount + " 件・前の " + (res.replacedRows || 0) + " 件は控えへ）。" + exclNote, "success",
-            res.opId ? { label: '元に戻す', fn: function () { undoBookOp(null, String(res.opId), dept); } } : null);
+            res.opId ? { label: '元に戻す', fn: function () { undoBookOp(String(res.opId), dept); } } : null);
         } else if (res.missingNames && res.missingNames.length > 0) {
           showToast("同期完了(" + res.recordCount + "件)。ただし商品名を取得できなかったコードが " + res.missingNames.length + "件あります → " + res.missingNames.join(", ") + "（元ファイルの見出し構造を確認してください）" + exclNote, "warning");
         } else if (exclNote) {
@@ -3183,8 +3187,7 @@
         booksList = []; pendingBook_ = '';
         resetSearchKeys_();
         buildGrid();
-        if (bookAdmin_) loadBookAdmin_();
-        showDashboard();
+        showDashboard();   // 発注書の一覧は、管理者同期を次に開いたときに読む（openAdminPanel）
       } catch (err) {
         // 全消しは何回送っても同じ（空にするだけ）。「もう一度」でも、前と同じ確認の窓を出してから送る
         failLoading_(err, { title: '初期化できたか分かりません', prefix: "初期化に失敗しました: ", retry: runClearDatabase });
@@ -3275,13 +3278,38 @@
 
     // ----- 管理者同期の一覧と記録（v2.19）: 窓口の返事を字として入れる。名前を変える・消すは管理者だけに出す（本当の関所は窓口） -----
     function bookDeptNow_() { return (document.getElementById('importDept') || {}).value || '惣菜'; }
-    async function loadBookAdmin_() {
-      var box = document.getElementById('bookAdmin'); if (!box || !bookAdmin_) return;   // 窓口が前の版（一覧を返さない）なら何もしない
-      var title = document.getElementById('bookAdminTitle');
-      box.setAttribute('aria-busy', 'true'); title.textContent = '発注書の一覧（' + bookDeptNow_() + '・読んでいます…）';
-      try { renderBookAdmin_(await callGAS('listBooks', { department: bookDeptNow_() })); }
-      catch (err) { renderBookAdmin_(bookAdmin_); showToast('発注書の一覧を読めませんでした: ' + (err && err.message || err), 'error'); }
-      finally { box.removeAttribute('aria-busy'); }
+    /** 一覧の読み直し（取り込む部門を替えた・取り込みを断られた） */
+    async function loadBookAdmin_(dept) {
+      if (!bookAdmin_) return;   // 窓口が前の版（一覧を返さない）なら何もしない
+      dept = dept || bookDeptNow_();
+      showLoading('発注書の一覧（' + dept + '）を読み込んでいます…');
+      try {
+        var v = await callGAS('listBooks', { department: dept });
+        hideLoading();
+        renderBookAdmin_(v);
+      } catch (err) {
+        renderBookAdmin_(bookAdmin_);   // 部門の選びも、いま出ている一覧の部門へ戻る
+        failLoading_(err, { title: '発注書の一覧を読めませんでした', textAfter: '閉じると、「' + bookDeptNow_() + '」の一覧に戻ります。', prefix: '発注書の一覧を読めませんでした: ', retry: function () { loadBookAdmin_(dept); } });
+      }
+    }
+    /**
+     * 消す・名前・元に戻すの共通の流れ（v2.21）: 前の知らせを下げる → 待ちの幕（ミツバチ）→ 窓口 → 幕を消して一覧を描き直す。
+     *   窓口の返事を返す。失敗は幕の「もう一度」（failLoading_）が受けて、null を返す
+     */
+    async function callBookOp_(action, data, waitText, fail) {
+      hideToast_();
+      showLoading(waitText);
+      try {
+        var res = (await callGAS(action, data)) || { success: false };
+        hideLoading();
+        renderBookAdmin_(res.admin || bookAdmin_);
+        return res;
+      } catch (err) {
+        if (isRetryable_(err)) booksStale_ = true;   // 窓口では済んだかもしれない＝発注の表へ戻ったら読み直す
+        renderBookAdmin_(bookAdmin_);                // 押せなくした釦・名前の欄を、元に戻す
+        failLoading_(err, fail);
+        return null;
+      }
     }
     function renderBookAdmin_(v) {
       var box = document.getElementById('bookAdmin'), tb = document.querySelector('#bookTable tbody'), log = document.getElementById('bookLog'), mode = document.getElementById('importMode');
@@ -3289,6 +3317,9 @@
       if (!v || !Array.isArray(v.books)) { box.hidden = true; return; }   // 窓口が前の版（一覧を返さない）
       box.hidden = false;
       bookAdmin_ = v;
+      // 部門の選びと一覧をいつもそろえる（ちがう部門の同じ月の発注書を、消さない・入れ替えない）
+      var ds = document.getElementById('importDept');
+      if (v.dept && Array.prototype.some.call(ds.options, function (o) { return o.value === v.dept; })) ds.value = v.dept;
       document.getElementById('bookTable').classList.toggle('no-act', !v.admin);
       document.getElementById('bookAdminTitle').textContent = '発注書の一覧（' + String(v.dept || '') + '）';
       tb.textContent = '';
@@ -3310,7 +3341,7 @@
         var tdA = el_('td', 'c-act');
         if (v.admin) {
           var rn = el_('button', 'btn btn-secondary', '名前'); rn.type = 'button'; rn.title = '名前を変える'; rn.setAttribute('data-act', 'rename'); rn.onclick = function () { startRename_(tr, bk); };
-          var dl = el_('button', 'btn btn-secondary', '消す'); dl.type = 'button'; dl.title = '消す（記録の「元に戻す」で戻せます）'; dl.setAttribute('data-act', 'delete'); dl.onclick = function () { deleteBook_(dl, bk); };
+          var dl = el_('button', 'btn btn-secondary', '消す'); dl.type = 'button'; dl.title = '消す（記録の「元に戻す」で戻せます）'; dl.setAttribute('data-act', 'delete'); dl.onclick = function () { dl.disabled = true; deleteBook_(bk); };
           tdA.appendChild(rn); tdA.appendChild(document.createTextNode(' ')); tdA.appendChild(dl);
         }
         tr.appendChild(tdA);
@@ -3329,7 +3360,7 @@
         if (e.state === '戻した') x.appendChild(el_('span', 'log-done', '戻した'));
         if (e.opId) {
           var u = el_('button', 'btn btn-secondary', '元に戻す'); u.type = 'button'; u.setAttribute('data-undo', e.opId);
-          u.onclick = function () { undoBookOp(u, String(e.opId)); };
+          u.onclick = function () { u.disabled = true; undoBookOp(String(e.opId)); };
           x.appendChild(u);
         }
         log.appendChild(x);
@@ -3341,59 +3372,58 @@
       var inp = el_('input', 'input-custom book-rename'); inp.type = 'text'; inp.maxLength = 20; inp.value = bookShort_(bk); inp.setAttribute('aria-label', '発注書の名前（20 字まで・Enter で保存）');
       td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
       var done = false;
-      var finish = async function (save) {
+      var finish = function (save) {
         if (done) return; done = true;
         var label = inp.value.replace(/\s+/g, ' ').trim();
         if (!save || !label || label === bookShort_(bk)) { renderBookAdmin_(bookAdmin_); return; }
-        inp.disabled = true; td.appendChild(el_('span', 'book-at', ' 保存しています…'));
-        try {
-          var res = await callGAS('renameBook', { department: bookDeptNow_(), book: bk.key, label: label });
-          renderBookAdmin_(res && res.admin ? res.admin : bookAdmin_);
-          if (!res || res.success === false) { showToast((res && res.reason) || '名前を変えられませんでした。', 'error'); return; }
-          booksStale_ = true;
-          showToast(res.already ? '同じ名前です。' : '名前を「' + label + '」にしました。', 'success');
-        } catch (err) { renderBookAdmin_(bookAdmin_); showToast('名前を変えられませんでした: ' + (err && err.message || err), 'error'); }
+        inp.disabled = true;
+        saveBookName_(bk, label);
       };
       inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } });
       inp.addEventListener('blur', function () { finish(true); });
     }
-    /** 消す（管理者）: 確かめの窓は出さない（控えへ移すだけ・その場の「元に戻す」と記録で戻せる） */
-    async function deleteBook_(btn, bk) {
-      btn.disabled = true; btn.textContent = '消しています…';
-      try {
-        var res = await callGAS('deleteBook', { department: bookDeptNow_(), book: bk.key });
-        renderBookAdmin_(res && res.admin ? res.admin : bookAdmin_);
-        if (!res || res.success === false) { showToast((res && res.reason) || '消せませんでした。', res && res.already ? 'warning' : 'error'); return; }
-        booksStale_ = true;
-        var dept = bookDeptNow_();
-        showToast('「' + bookTitle_(bk) + '」を消しました（' + res.rows + ' 行は控えへ）。', 'success', { label: '元に戻す', fn: function () { undoBookOp(null, String(res.opId), dept); } });
-      } catch (err) { renderBookAdmin_(bookAdmin_); showToast('消せたか分かりません。一覧を読み直して確かめてください: ' + (err && err.message || err), 'error'); }
+    // 3つとも、同じ操作を2回送っても結果は1つ（窓口が already を返す）＝返事が届かなかったときは「もう一度」で同じ操作を送る（again）。
+    //   already なら、前の1回で済んでいた＝できた、と知らせる
+    async function saveBookName_(bk, label, again) {
+      var res = await callBookOp_('renameBook', { department: bookDeptNow_(), book: bk.key, label: label }, '名前を「' + label + '」で保存しています…',
+        { title: '名前を変えられたか分かりません', prefix: '名前を変えられませんでした: ', retry: function () { saveBookName_(bk, label, true); } });
+      if (!res) return;
+      if (res.success === false) { showToast(res.reason || '名前を変えられませんでした。', 'error'); return; }
+      booksStale_ = true;
+      showToast(res.already && !again ? '同じ名前です。' : '名前を「' + label + '」にしました。', 'success');
     }
-    /** 入れ替え・消すを元に戻す。何回押しても1回（2回目は窓口が「もう戻してあります」） */
-    async function undoBookOp(btn, opId, dept) {
+    /** 消す（管理者）: 確かめの窓は出さない（控えへ移すだけ・その場の「元に戻す」と記録で戻せる） */
+    async function deleteBook_(bk, again) {
+      var dept = bookDeptNow_(), name = '「' + bookTitle_(bk) + '」';
+      var res = await callBookOp_('deleteBook', { department: dept, book: bk.key }, name + 'を消しています…',
+        { title: '消せたか分かりません', textAfter: 'もう一度押しても、2回は消しません。', prefix: '消せませんでした: ', retry: function () { deleteBook_(bk, true); } });
+      if (!res) return;
+      var opId = res.opId;
+      if (again && res.already) {   // 前の1回で消えていた: 「元に戻す」の印は、記録から取る
+        var e = ((res.admin || {}).log || []).filter(function (x) { return x.op === '消す' && x.key === bk.key && x.opId; })[0];
+        opId = e && e.opId;
+      } else if (res.success === false) { showToast(res.reason || '消せませんでした。', res.already ? 'warning' : 'error'); return; }
+      booksStale_ = true;
+      showToast(name + 'を消しました' + (res.rows ? '（' + res.rows + ' 行は控えへ）' : '') + '。', 'success', opId ? { label: '元に戻す', fn: function () { undoBookOp(String(opId), dept); } } : null);
+    }
+    /** 入れ替え・消すを元に戻す（記録の釦・知らせの釦） */
+    async function undoBookOp(opId, dept, again) {
       dept = dept || bookDeptNow_();
-      if (btn) { btn.disabled = true; btn.textContent = '戻しています…'; } else showLoading('元に戻しています…');
-      try {
-        var res = await callGAS('undoBookOp', { department: dept, opId: opId });
-        if (!btn) hideLoading();
-        if (res && res.admin) renderBookAdmin_(res.admin);
-        if (!res || res.success === false) { showToast((res && res.reason) || '元に戻せませんでした。', res && res.already ? 'warning' : 'error'); return; }
-        var t = bookTitle_({ month: String(res.book).slice(0, 7), label: res.label });
-        showToast('「' + t + '」を元に戻しました（' + res.op + 'の前へ）。', 'success');
-        if (activePanel_() === 'dashboardPanel' && currentStoreCode) { pendingBook_ = res.book; booksStale_ = false; loadDashboardData(); }
-        else booksStale_ = true;
-      } catch (err) {
-        if (btn) { btn.disabled = false; btn.textContent = '元に戻す'; showToast('元に戻せたか分かりません（もう一度押しても、2回は戻しません）: ' + (err && err.message || err), 'error'); return; }
-        failLoading_(err, { title: '元に戻せたか分かりません', prefix: '元に戻せませんでした: ', retry: function () { undoBookOp(null, opId, dept); } });
-      }
+      var res = await callBookOp_('undoBookOp', { department: dept, opId: opId }, '元に戻しています…',
+        { title: '元に戻せたか分かりません', textAfter: 'もう一度押しても、2回は戻しません。', prefix: '元に戻せませんでした: ', retry: function () { undoBookOp(opId, dept, true); } });
+      if (!res) return;
+      if (res.success === false && !(again && res.already)) { showToast(res.reason || '元に戻せませんでした。', res.already ? 'warning' : 'error'); return; }
+      showToast(res.book ? '「' + bookTitle_({ month: String(res.book).slice(0, 7), label: res.label }) + '」を元に戻しました（' + res.op + 'の前へ）。' : '元に戻しました。', 'success');
+      if (activePanel_() === 'dashboardPanel' && currentStoreCode) { pendingBook_ = res.book || ''; booksStale_ = false; loadDashboardData(); }
+      else booksStale_ = true;
     }
 
     /* --- ヘルパー関数 --- */
     
     // ===== 長い待ちの幕・やり直せば直る失敗・空（v2.13・ハチ＝共通の部品 mitsubachi.js の写し） =====
-    //   決まり（提案書 V1・PO 2026-11-24〜26）: 字（何をしているか・次にすること）が先、ハチは横に添える／0.3 秒までの待ちには何も作らない／
-    //   8 秒で「時間がかかっています」／30 秒で待つのをやめて、理由と「もう一度」（callGAS が打ち切る）。
-    //   出さない所: 押した釦の中・表の中・人が直す失敗（権限・入力・札の期限＝前と同じお知らせ）・印刷。
+    //   決まり（PO 2026-11-24〜12-27）: 窓口の返事を待つ操作は、どこを押しても全部この幕（釦や表の中の字だけで待たせない）／字（何をしているか・次にすること）が先、ハチは横に添える／
+    //   0.3 秒までの待ちには何も作らない／8 秒で「時間がかかっています」／30 秒で待つのをやめて、理由と「もう一度」（callGAS が打ち切る）。
+    //   出さない所: 裏で送るだけの記録（trackView・logExport）・人が直す失敗（権限・入力・札の期限＝お知らせだけ）・印刷。
     //   部品は defer で読むので、使うときに window.Mitsubachi を見る（読めない端末は、前と同じ回る印と字）。
     //   opt.style（B／C）は、ハチの見本（bee-demo.js）だけが使う＝この1枚だけ絵の案を決める（この PC の選びは変えない）。
     var BEE_HINT_MS = 300, BEE_SLOW_MS = 8000;
@@ -3639,6 +3669,7 @@
 
     // 知らせ。act（{ label, fn }）を渡すと、その場で戻せる釦を添えて長めに出す（v2.19: 入れ替え・消すの「元に戻す」）
     var toastTimer_ = null;
+    function hideToast_() { clearTimeout(toastTimer_); document.getElementById("toast").className = "toast"; }
     function showToast(message, type, act) {
       var toast = document.getElementById("toast");
       toast.className = "toast show";
@@ -3650,7 +3681,7 @@
       toast.textContent = message;
       if (act && act.label && typeof act.fn === 'function') {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = act.label;
-        b.onclick = function () { clearTimeout(toastTimer_); toast.className = 'toast'; act.fn(); };
+        b.onclick = function () { hideToast_(); act.fn(); };
         toast.appendChild(b);
       }
       

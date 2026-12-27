@@ -1,1 +1,1 @@
-window.__tenchaVer&&window.__tenchaVer("2.20");
+window.__tenchaVer&&window.__tenchaVer("2.21");
